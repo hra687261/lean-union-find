@@ -1,0 +1,6 @@
+name = "LeanUnionFind"
+version = "0.1.0"
+defaultTargets = ["LeanUnionFind"]
+
+[[lean_lib]]
+name = "LeanUnionFind"
