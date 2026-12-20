@@ -2,5 +2,21 @@ name = "LeanUnionFind"
 version = "0.1.0"
 defaultTargets = ["LeanUnionFind"]
 
+[[require]]
+name = "batteries"
+git = "https://github.com/leanprover-community/batteries"
+rev = "v4.37.0"
+
 [[lean_lib]]
 name = "LeanUnionFind"
+
+[[lean_lib]]
+name = "LeanUnionFindBench"
+
+[[lean_exe]]
+name = "bench"
+root = "LeanUnionFindBench.Main"
+
+[[lean_exe]]
+name = "difftest"
+root = "LeanUnionFindTest.Diff"
