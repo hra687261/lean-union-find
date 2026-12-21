@@ -13,47 +13,80 @@ def UF.mk' (n: Nat): UF := {
   numClasses := n
 }
 
-partial def UF.find (uf : UF) (i : Nat) : Nat :=
-  let r := uf.parent[i]!
-  if r == i then r else UF.find uf r
+partial def UF.root (uf : UF) (i : Nat) : Nat :=
+  let p := uf.parent[i]!
+  if p == i then i else root uf p
 
-def UF.union (uf: UF) (i: Nat) (j: Nat): UF :=
-  let iRoot := UF.find uf i
-  let jRoot := UF.find uf j
-  if iRoot == jRoot then uf
+partial def UF.findHalf (uf : UF) (i : Nat) : UF × Nat :=
+  let p := uf.parent[i]!
+  if p == i then (uf, p) else
+  let gp := uf.parent[p]!
+  let uf := { uf with
+    parent := uf.parent.set! i gp }
+  findHalf uf gp
+
+partial def UF.findSplit (uf : UF) (i : Nat) : UF × Nat :=
+  let p := uf.parent[i]!
+  if p == i then (uf, p) else
+  let gp := uf.parent[p]!
+  let uf := { uf with
+    parent := uf.parent.set! i gp }
+  findSplit uf p
+
+partial def UF.findFull (uf : UF) (i : Nat) : UF × Nat :=
+  let r := root uf i
+  let rec go (uf : UF) (i : Nat) : UF :=
+    if i == r then uf else
+    let p := uf.parent[i]!
+    go { uf with parent := uf.parent.set! i r } p
+  (go uf i, r)
+
+def UF.union (uf: UF) (i: Nat) (j: Nat): UF × Bool :=
+  let (uf, iRoot) := uf.findHalf i
+  let (uf, jRoot) := uf.findHalf j
+  if iRoot == jRoot then (uf, false)
   else
     let iRank := uf.rank[iRoot]!
     let jRank := uf.rank[jRoot]!
     if iRank < jRank then
-      { uf with
+      ({ uf with
         parent := uf.parent.set! iRoot jRoot,
-        numClasses := uf.numClasses - 1 }
+        numClasses := uf.numClasses - 1 },
+      true)
     else if iRank > jRank then
-      { uf with
+      ({ uf with
         parent := uf.parent.set! jRoot iRoot,
-        numClasses := uf.numClasses - 1 }
+        numClasses := uf.numClasses - 1 },
+      true)
     else
-      { uf with
+      ({ uf with
         parent := uf.parent.set! jRoot iRoot,
         rank := uf.rank.set! iRoot (iRank + 1),
-        numClasses := uf.numClasses - 1 }
+        numClasses := uf.numClasses - 1 },
+      true)
 
-def UF.same (uf: UF) (i: Nat) (j: Nat): Bool :=
-  UF.find uf i == UF.find uf j
+def UF.same (uf: UF) (i: Nat) (j: Nat): UF × Bool :=
+  let (uf, iRoot) := uf.findHalf i
+  let (uf, jRoot) := uf.findHalf j
+  (uf, iRoot == jRoot)
 
 /-- The classes, as lists of elements, grouped by root. -/
 def UF.classes (uf: UF): List (List Nat) := Id.run do
   let n := uf.parent.size
   let mut byRoot : Array (List Nat) := Array.replicate n []
   for i in (List.range n).reverse do
-    byRoot := byRoot.modify (uf.find i) (i :: ·)
+    byRoot := byRoot.modify (uf.root i) (i :: ·)
   return byRoot.toList.filter (!·.isEmpty)
 
+
+
+def uf: UF :=
+  let uf := (UF.mk' 10)
+  ((uf.union 0 1).1.union 2 3).1
+
+#eval uf.classes
+#eval (uf.same 0 1).2
+#eval (uf.same 1 2).2
+
 end Proto
-
-
-def uf: Proto.UF := ((Proto.UF.union (Proto.UF.union (Proto.UF.mk' 10) 0 1) 2 3))
-
-#eval Proto.UF.classes uf
-#eval Proto.UF.same uf 0 1
-#eval Proto.UF.same uf 1 2
+end LeanUnionFind
