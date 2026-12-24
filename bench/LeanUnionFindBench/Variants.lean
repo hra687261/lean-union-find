@@ -1,10 +1,10 @@
-import LeanUnionFind.Prototype
+import LeanUnionFind.Basic
 import Batteries.Data.UnionFind
 
 /-! The implementations compared, behind one interface. -/
 
 namespace LeanUnionFindBench
-open LeanUnionFind.Proto
+open LeanUnionFind
 
 -- `Ops` values are passed explicitly (`(ops := ...)`), never synthesized.
 set_option warn.classDefReducibility false
@@ -18,9 +18,9 @@ class Ops (σ : Type) where
   same : σ → Nat → Nat → σ × Bool
   numClasses : σ → Nat
 
-/-! ## Prototype -/
+/-! ## This library -/
 
-def protoOps : Ops UF :=
+def ufOps : Ops UF :=
   { create := UF.mk', unionB := UF.union, same := UF.same, numClasses := UF.numClasses }
 
 /-! ## Halving with `ByteArray` ranks, and with union by size -/

@@ -31,13 +31,13 @@ unshared and can be updated in place. -/
     (timeOnce (ops := ops) i.n)
 
 def workloads := #["W1 random", "W2 unions", "W3 rank", "W4 10%", "W5 grid", "W6 skewed", "W7 cluster"]
-def impls := #["batteries", "proto", "bytes", "size"]
+def impls := #["batteries", "uf", "bytes", "size"]
 
 /-- All implementations, in the order of `impls`. -/
 def roundAll (i : Input) : IO (Array (Array (Nat × Nat))) := do
   return #[
     ← round (ops := batteriesOps) i,
-    ← round (ops := protoOps) i,
+    ← round (ops := ufOps) i,
     ← round (ops := bytesOps) i,
     ← round (ops := sizeOps) i
   ]
