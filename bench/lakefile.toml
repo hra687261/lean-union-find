@@ -1,0 +1,21 @@
+# Benchmark package.
+# Kept separate so that users of the `LeanUnionFind` library do not depend on Batteries.
+name = "LeanUnionFindBench"
+version = "0.1.0"
+
+[[require]]
+name = "LeanUnionFind"
+path = ".."
+
+[[require]]
+name = "batteries"
+git = "https://github.com/leanprover-community/batteries"
+rev = "v4.37.0"
+
+[[lean_lib]]
+name = "LeanUnionFindBench"
+
+[[lean_exe]]
+name = "bench"
+root = "LeanUnionFindBench.Main"
+
