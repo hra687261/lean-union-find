@@ -18,34 +18,10 @@ class Ops (σ : Type) where
   same : σ → Nat → Nat → σ × Bool
   numClasses : σ → Nat
 
-/-! ## Prototype (`Array Nat` ranks), with each of its `find`s -/
+/-! ## Prototype -/
 
-@[specialize] def unionWith (find : UF → Nat → UF × Nat) (uf : UF) (i j : Nat) : UF × Bool :=
-  let (uf, ri) := find uf i
-  let (uf, rj) := find uf j
-  if ri == rj then (uf, false) else
-  let (ki, kj) := (uf.rank[ri]!, uf.rank[rj]!)
-  let k := uf.numClasses - 1
-  if ki < kj then ({ uf with parent := uf.parent.set! ri rj, numClasses := k }, true)
-  else if kj < ki then ({ uf with parent := uf.parent.set! rj ri, numClasses := k }, true)
-  else ({ uf with parent := uf.parent.set! rj ri, rank := uf.rank.set! ri (ki + 1),
-                  numClasses := k }, true)
-
-@[specialize] def sameWith (find : UF → Nat → UF × Nat) (uf : UF) (i j : Nat) : UF × Bool :=
-  let (uf, ri) := find uf i
-  let (uf, rj) := find uf j
-  (uf, ri == rj)
-
-@[inline] def opsWith (find : UF → Nat → UF × Nat) : Ops UF :=
-  { create := UF.mk', unionB := unionWith find, same := sameWith find,
-    numClasses := UF.numClasses }
-
-/-- The prototype's own `union`/`same`. -/
 def protoOps : Ops UF :=
   { create := UF.mk', unionB := UF.union, same := UF.same, numClasses := UF.numClasses }
-def halfOps : Ops UF := opsWith UF.findHalf
-def splitOps : Ops UF := opsWith UF.findSplit
-def fullOps : Ops UF := opsWith UF.findFull
 
 /-! ## Halving with `ByteArray` ranks, and with union by size -/
 

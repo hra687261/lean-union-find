@@ -13,7 +13,7 @@ taskset -c 2 lake exe bench 1000000 7   # bench [n] [rounds], defaults 10⁶ and
 
 | File | Contents |
 |---|---|
-| `LeanUnionFindBench/Variants.lean` | `class Ops σ` and the implementations: `batteries`, `proto`, `half`, `split`, `full`, `bytes`, `size` |
+| `LeanUnionFindBench/Variants.lean` | `class Ops σ` and the implementations: `batteries`, `proto`, `bytes`, `size` |
 | `LeanUnionFindBench/Workloads.lean` | PRNG, inputs, workloads W1 random, W2 unions only, W3 rank worst case, W4 10% union, W5 grid, W6 skewed, W7 clustered |
 | `LeanUnionFindBench/Main.lean` | `bench`: minimum times; checks that all implementations give the same checksums |
 
@@ -24,8 +24,9 @@ Measured on one core. Times cover the operations only: creating the structure an
 
 - `proto` is 2-4x faster than Batteries at n = 10⁵, and 3.9-6.9x faster at n = 10⁶ and 4·10⁶, on
   all seven workloads. The gap doesn't shrink with locality (W5, W7) or skew (W6).
-- The variants are close: `bytes` is 0-24% faster than `proto` at large n; `size` ranges from 22% faster to 9% slower; the others are within
-  noise (`proto` and `half`, the same algorithm, differ by up to 17%).
+- The variants are close: at large n, `bytes` is 0-24% faster than `proto`, and `size` ranges from 22%
+  faster to 9% slower. Noise is up to 17%. Path splitting and full compression were also tried: they tie
+  with halving, so they were removed.
 - Decision: one implementation, path halving + union by rank, `Array Nat`.
 
 Minimum ms at n = 10⁶:
