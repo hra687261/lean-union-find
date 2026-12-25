@@ -1,0 +1,21 @@
+name: Ubuntu
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Build and bench
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Lean
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+      - name: Build (fails on warnings, such as `sorry`)
+        run: lake build --wfail
+      - name: Bench on a small input (fails if the results differ)
+        run: cd bench && lake exe bench 10000 1

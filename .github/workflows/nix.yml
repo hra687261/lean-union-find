@@ -1,0 +1,19 @@
+name: Nix
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: Build and bench
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+      - name: Build (fails on warnings, such as `sorry`)
+        run: nix develop --command lake build --wfail
+      - name: Bench on a small input (fails if the results differ)
+        run: cd bench && nix develop --command lake exe bench 10000 1
