@@ -2,12 +2,22 @@ import LeanUnionFind.WF
 
 namespace LeanUnionFind
 
+/-- A union-find over the nodes `0`, ..., `uf.size - 1`, with path halving and union by rank.
+
+After an operation, use only the structure it returns. If the old one is still used later, the
+result is correct, but the arrays are copied instead of being updated in place, which is slow. -/
 structure UF where
+  /-- The parent of each node. Roots are their own parent. -/
   parent : Array Nat
+  /-- The rank of each node, an upper bound on the height of its tree. -/
   rank   : Array Nat
+  /-- The number of classes. -/
   numClasses : Nat
+  /-- An upper bound on the ranks. Only used to prove that `find` and `root` terminate. -/
   maxRank : Nat
+  /-- The arrays represent a valid union-find. -/
   wf : WF parent rank maxRank
+  /-- There is one root per class. -/
   numClasses_eq : numClasses = numRoots parent
 
 namespace UF
@@ -19,6 +29,7 @@ abbrev size (uf : UF) : Nat := uf.parent.size
     It is used as the proof by default for `find`, `union` and `same`. -/
 macro "uf_range" : tactic => `(tactic| first | assumption | grind | decide)
 
+/-- `n` nodes, each one alone in its class. -/
 def init (n : Nat) : UF where
   parent := Array.range n
   rank := Array.replicate n 0
