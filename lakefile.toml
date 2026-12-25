@@ -1,5 +1,10 @@
 name = "LeanUnionFind"
 version = "0.1.0"
+description = "A verified union-find (disjoint sets) data structure"
+keywords = ["data-structures", "union-find", "verification"]
+homepage = "https://github.com/hra687261/lean-union-find"
+license = "Apache-2.0"
+licenseFiles = ["LICENSE", "NOTICE"]
 defaultTargets = ["LeanUnionFind"]
 
 [leanOptions]
