@@ -72,6 +72,14 @@ Time complexity isn't proved.
 [bench/](bench/) compares this library with `Batteries.UnionFind` on synthetic workloads
 of 10⁵ to 4·10⁶ nodes, and shows that it's about twice as fast.
 
+## TODO
+
+Possible variants, measured in [bench/](bench/) but not proved:
+
+- **Ranks as bytes**: store each rank in 1 byte instead of 8. 4-20% faster from 10⁶ nodes, no change at 10⁵.
+- **Union by size**: store class sizes instead of ranks, which would also give the size of a class.
+  1-11% faster from 10⁶ nodes, no change at 10⁵.
+
 ## License
 
 Apache 2.0, see [LICENSE](LICENSE).
