@@ -154,6 +154,28 @@ def same (uf : UF) (i j : Nat) (hi : i < uf.size := by uf_range)
   match uf₁.find j with
   | (uf₂, root₂) => (uf₂, root₁ == root₂)
 
+/-! ## Range checked at run time
+
+Instead of a range proof, these panic if a node is out of range: they print an error, and the
+program goes on with the structure unchanged. -/
+
+/-- Like `find`, but panics if `i` is out of range, and returns `i`. -/
+def find! (uf : UF) (i : Nat) : UF × Nat :=
+  if h : i < uf.size then uf.find i h
+  else @panic _ ⟨(uf, i)⟩ "UF.find!: node out of range"
+
+/-- Like `union`, but panics if `i` or `j` is out of range, and returns `false`. -/
+def union! (uf : UF) (i j : Nat) : UF × Bool :=
+  if h : i < uf.size ∧ j < uf.size then uf.union i j h.1 h.2
+  else @panic _ ⟨(uf, false)⟩ "UF.union!: node out of range"
+
+/-- Like `same`, but panics if `i` or `j` is out of range, and returns `false`. -/
+def same! (uf : UF) (i j : Nat) : UF × Bool :=
+  if h : i < uf.size ∧ j < uf.size then uf.same i j h.1 h.2
+  else @panic _ ⟨(uf, false)⟩ "UF.same!: node out of range"
+
+/-! ## Display -/
+
 /-- The classes, as lists of elements, grouped by root. -/
 def classes (uf: UF): List (List Nat) := Id.run do
   let n := uf.size

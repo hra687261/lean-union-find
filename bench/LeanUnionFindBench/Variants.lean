@@ -20,15 +20,10 @@ class Ops (σ : Type) where
 
 /-! ## This library -/
 
-/-- Runs `f` if `i` and `j` are in range (checked at run time), else does nothing. -/
-@[inline] def checked (uf : UF) (i j : Nat)
-    (f : i < uf.size → j < uf.size → UF × Bool) : UF × Bool :=
-  if h : i < uf.size ∧ j < uf.size then f h.1 h.2 else (uf, false)
-
 def ufOps : Ops UF where
   create := UF.init
-  unionB uf i j := checked uf i j (uf.union i j · ·)
-  same uf i j := checked uf i j (uf.same i j · ·)
+  unionB := UF.union!
+  same := UF.same!
   numClasses := UF.numClasses
 
 /-! ## Halving with `ByteArray` ranks, and with union by size -/

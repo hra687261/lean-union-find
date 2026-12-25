@@ -47,6 +47,12 @@ cases, like the one above. Otherwise, pass them as extra arguments:
 #eval (uf.union 2 3 (by decide) (by decide)).1.classes   -- [[0], [1], [2, 3]]
 ```
 
+Or use `find!`, `union!` and `same!`, which check the range at run time, and panic if it's wrong:
+
+```lean
+#eval (uf.union! 2 3).1.classes   -- [[0], [1], [2, 3]]
+```
+
 **For speed**, use only the returned structure after each operation. If the old one is still used
 later, the result is correct, but Lean has to copy whole arrays instead of updating them in place.
 

@@ -13,6 +13,8 @@ Two nodes are equivalent, `uf.Equiv x y`, when they have the same representative
 * `same_snd`, `rep_same`: `same` decides `Equiv`, and changes no representative.
 * `equiv_union`: `union i j` merges the classes of `i` and `j`, and nothing else.
 * `union_snd`: `union` returns `true` iff `i` and `j` weren't equivalent.
+* `find!_eq`, `union!_eq`, `same!_eq`: in range, `find!`, `union!` and `same!` are `find`, `union`
+  and `same`.
 * `UF.numClasses_eq` (a field of `UF`): `numClasses` is the number of roots.
 -/
 
@@ -236,5 +238,18 @@ theorem equiv_union : (uf.union i j hi hj).1.Equiv x y ↔
   split <;> rename_i h <;> simp only [find_snd, rep_find] at h
   · simp only [Equiv, rep_find]; grind
   · rw [equiv_link]; simp only [Equiv, find_snd, rep_find, rep_rep]
+
+/-! ## `find!`, `union!`, `same!`
+
+In range, they are `find`, `union` and `same`, so all the theorems above apply. -/
+
+theorem find!_eq (hi : i < uf.size) : uf.find! i = uf.find i hi := by
+  simp [find!, hi]
+
+theorem union!_eq (hi : i < uf.size) (hj : j < uf.size) : uf.union! i j = uf.union i j hi hj := by
+  simp [union!, hi, hj]
+
+theorem same!_eq (hi : i < uf.size) (hj : j < uf.size) : uf.same! i j = uf.same i j hi hj := by
+  simp [same!, hi, hj]
 
 end LeanUnionFind.UF
