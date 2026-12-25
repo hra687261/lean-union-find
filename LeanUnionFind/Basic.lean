@@ -1,4 +1,4 @@
-
+import LeanUnionFind.WF
 
 namespace LeanUnionFind
 
@@ -6,67 +6,110 @@ structure UF where
   parent : Array Nat
   rank   : Array Nat
   numClasses : Nat
+  maxRank : Nat
+  wf : WF parent rank maxRank
 
-def UF.mk' (n: Nat): UF := {
-  parent := Array.range n,
-  rank := Array.replicate n 0,
+def UF.mk' (n : Nat) : UF where
+  parent := Array.range n
+  rank := Array.replicate n 0
   numClasses := n
-}
+  maxRank := 0
+  wf := WF.init n
 
 /-- Representative of `i` (the root of the tree representing its class), without
     modifying the structure. -/
-partial def UF.root (uf : UF) (i : Nat) : Nat :=
-  let p := uf.parent[i]!
-  if p == i then i else root uf p
+def UF.root (uf : UF) (i : Nat) (h : i < uf.parent.size) : Nat :=
+  let p := uf.parent[i]
+  if hp : p = i then i else uf.root p (uf.wf.parent_valid i h)
+termination_by uf.maxRank - uf.rank[i]!
+decreasing_by exact uf.wf.parent_decreasing h hp
 
 /-- Representative of `i`, with path halving: each visited node is linked to its
     grandparent. -/
-partial def UF.find (uf : UF) (i : Nat) : UF × Nat :=
-  let p := uf.parent[i]!
-  if p == i then (uf, p) else
+def UF.find (uf : UF) (i : Nat) (h : i < uf.parent.size) : UF × Nat :=
+  let p := uf.parent[i]
+  if hp : p = i then (uf, p) else
   let gp := uf.parent[p]!
-  let uf := { uf with
-    parent := uf.parent.set! i gp }
-  find uf gp
+  let uf' := { uf with
+    parent := uf.parent.set! i gp,
+    wf := by simpa [gp, p, h] using uf.wf.halve i }
+  find uf' gp (by have := uf.wf.parent_valid; grind)
+termination_by uf.maxRank - uf.rank[i]!
+decreasing_by exact uf.wf.grandparent_decreasing h hp
+
+/-- `find` keeps the number of nodes. -/
+theorem UF.find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
+    (uf.find i h).1.parent.size = uf.parent.size := by
+  fun_induction UF.find uf i h with
+  | case1 => rfl
+  | case2 uf i h p hp gp uf' ih => simpa [uf'] using ih
+
+/-- `find` returns a root. -/
+theorem UF.find_root (uf : UF) (i : Nat) (h : i < uf.parent.size) :
+    (uf.find i h).1.parent[(uf.find i h).2]! = (uf.find i h).2 := by
+  fun_induction UF.find uf i h with
+  | case1 uf i h p hp => grind
+  | case2 uf i h p hp gp uf' ih => exact ih
+
+/-- `find` keeps existing roots as roots. -/
+theorem UF.find_keeps_root (uf : UF) (i : Nat) (h : i < uf.parent.size) (r : Nat)
+    (hr : uf.parent[r]! = r) : (uf.find i h).1.parent[r]! = r := by
+  fun_induction UF.find uf i h with
+  | case1 => exact hr
+  | case2 uf i h p hp gp uf' ih => apply ih; grind
 
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
 -/
-def UF.union (uf: UF) (i: Nat) (j: Nat): UF × Bool :=
-  let (uf, iRoot) := uf.find i
-  let (uf, jRoot) := uf.find j
-  if iRoot == jRoot then (uf, false)
+def UF.union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
+    UF × Bool :=
+  match h₁ : uf.find i hi with
+  | (uf₁, iRoot) =>
+  match h₂ : uf₁.find j (by have := uf.find_size i hi; grind) with
+  | (uf₂, jRoot) =>
+  if hne : iRoot = jRoot then (uf₂, false)
   else
-    let iRank := uf.rank[iRoot]!
-    let jRank := uf.rank[jRoot]!
-    if iRank < jRank then
-      ({ uf with
-        parent := uf.parent.set! iRoot jRoot,
-        numClasses := uf.numClasses - 1 },
+    let iRank := uf₂.rank[iRoot]!
+    let jRank := uf₂.rank[jRoot]!
+    if hlt : iRank < jRank then
+      ({ uf₂ with
+        parent := uf₂.parent.set! iRoot jRoot,
+        numClasses := uf₂.numClasses - 1,
+        wf := uf₂.wf.link hlt },
       true)
-    else if iRank > jRank then
-      ({ uf with
-        parent := uf.parent.set! jRoot iRoot,
-        numClasses := uf.numClasses - 1 },
+    else if hgt : iRank > jRank then
+      ({ uf₂ with
+        parent := uf₂.parent.set! jRoot iRoot,
+        numClasses := uf₂.numClasses - 1,
+        wf := uf₂.wf.link hgt },
       true)
     else
-      ({ uf with
-        parent := uf.parent.set! jRoot iRoot,
-        rank := uf.rank.set! iRoot (iRank + 1),
-        numClasses := uf.numClasses - 1 },
+      have root : uf₂.parent[iRoot]! = iRoot := by
+        have root₁ := uf.find_root i hi          -- a root after the first find
+        have keeps := uf₁.find_keeps_root j      -- the second find keeps roots
+        grind
+      ({ uf₂ with
+        parent := uf₂.parent.set! jRoot iRoot,
+        rank := uf₂.rank.set! iRoot (iRank + 1),
+        numClasses := uf₂.numClasses - 1,
+        maxRank := max uf₂.maxRank (iRank + 1),
+        wf := uf₂.wf.linkEq hne root (by omega) },
       true)
 
-def UF.same (uf: UF) (i: Nat) (j: Nat): UF × Bool :=
-  let (uf, iRoot) := uf.find i
-  let (uf, jRoot) := uf.find j
-  (uf, iRoot == jRoot)
+/-- Whether `i` and `j` are in the same class. -/
+def UF.same (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
+    UF × Bool :=
+  match h₁ : uf.find i hi with
+  | (uf₁, iRoot) =>
+  match uf₁.find j (by have := uf.find_size i hi; grind) with
+  | (uf₂, jRoot) => (uf₂, iRoot == jRoot)
 
 /-- The classes, as lists of elements, grouped by root. -/
 def UF.classes (uf: UF): List (List Nat) := Id.run do
   let n := uf.parent.size
   let mut byRoot : Array (List Nat) := Array.replicate n []
-  for i in (List.range n).reverse do
-    byRoot := byRoot.modify (uf.root i) (i :: ·)
+  for h : i in (List.range n).reverse do
+    byRoot := byRoot.modify (uf.root i (by simpa using h)) (i :: ·)
   return byRoot.toList.filter (!·.isEmpty)
 
 end LeanUnionFind

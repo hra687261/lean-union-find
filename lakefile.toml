@@ -2,5 +2,8 @@ name = "LeanUnionFind"
 version = "0.1.0"
 defaultTargets = ["LeanUnionFind"]
 
+[leanOptions]
+autoImplicit = false
+
 [[lean_lib]]
 name = "LeanUnionFind"
