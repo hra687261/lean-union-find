@@ -12,6 +12,10 @@ structure UF where
 
 namespace UF
 
+/-- Tries to prove that a node is in range.
+    It is used as the proof by default for `find`, `union` and `same`. -/
+macro "uf_range" : tactic => `(tactic| first | assumption | grind | decide)
+
 def init (n : Nat) : UF where
   parent := Array.range n
   rank := Array.replicate n 0
@@ -30,7 +34,7 @@ decreasing_by exact uf.wf.parent_decreasing h hp
 
 /-- Representative of `i`, with path halving: each visited node is linked to its
     grandparent. -/
-def find (uf : UF) (i : Nat) (h : i < uf.parent.size) : UF × Nat :=
+def find (uf : UF) (i : Nat) (h : i < uf.parent.size := by uf_range) : UF × Nat :=
   let p := uf.parent[i]
   if hp : p = i then (uf, p) else
   have hpar : p < uf.parent.size := uf.wf.parent_valid i h
@@ -45,7 +49,7 @@ termination_by uf.maxRank - uf.rank[i]!
 decreasing_by exact uf.wf.grandparent_decreasing h hp
 
 /-- `find` keeps the number of nodes. -/
-theorem find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
+@[grind =] theorem find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
     (uf.find i h).1.parent.size = uf.parent.size := by
   fun_induction find uf i h with
   | case1 => rfl
@@ -106,8 +110,8 @@ def link (uf : UF) (root₁ root₂ : Nat)
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
 -/
-def union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
-    UF × Bool :=
+def union (uf : UF) (i j : Nat) (hi : i < uf.parent.size := by uf_range)
+    (hj : j < uf.parent.size := by uf_range) : UF × Bool :=
   match h₁ : uf.find i hi with
   | (uf₁, root₁) =>
   match h₂ : uf₁.find j (by have := uf.find_size i hi; grind) with
@@ -125,8 +129,8 @@ def union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.si
     (uf₂.link root₁ root₂ hroot₁ hroot₂ hne, true)
 
 /-- Whether `i` and `j` are in the same class. -/
-def same (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
-    UF × Bool :=
+def same (uf : UF) (i j : Nat) (hi : i < uf.parent.size := by uf_range)
+    (hj : j < uf.parent.size := by uf_range) : UF × Bool :=
   match h₁ : uf.find i hi with
   | (uf₁, root₁) =>
   match uf₁.find j (by have := uf.find_size i hi; grind) with

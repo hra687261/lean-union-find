@@ -123,7 +123,7 @@ theorem equiv_find (h : i < uf.parent.size) : (uf.find i h).1.Equiv x y ↔ uf.E
 
 variable (hi : i < uf.parent.size) (hj : j < uf.parent.size)
 
-theorem same_size : (uf.same i j hi hj).1.parent.size = uf.parent.size := by
+@[grind =] theorem same_size : (uf.same i j hi hj).1.parent.size = uf.parent.size := by
   simp [same, find_size]
 
 /-- `same` changes no representative. -/
@@ -184,7 +184,7 @@ theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
   · simp only [rep_set_root hroot₁ hroot₂ hne h]; grind
   · simp only [rep_set_root hroot₂ hroot₁ hne.symm h]; grind
 
-theorem union_size : (uf.union i j hi hj).1.parent.size = uf.parent.size := by
+@[grind =] theorem union_size : (uf.union i j hi hj).1.parent.size = uf.parent.size := by
   simp only [union]
   split <;> simp [link_size, find_size]
 

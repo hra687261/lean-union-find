@@ -27,8 +27,8 @@ class Ops (σ : Type) where
 
 def ufOps : Ops UF where
   create := UF.init
-  unionB uf i j := checked uf i j (uf.union i j)
-  same uf i j := checked uf i j (uf.same i j)
+  unionB uf i j := checked uf i j (uf.union i j · ·)
+  same uf i j := checked uf i j (uf.same i j · ·)
   numClasses := UF.numClasses
 
 /-! ## Halving with `ByteArray` ranks, and with union by size -/
