@@ -1,0 +1,204 @@
+import LeanUnionFind.Basic
+
+/-! # The union-find is correct
+
+`uf.rep x` is the representative of `x` (the root of the tree representing its class).
+Two nodes are equivalent, `uf.Equiv x y`, when they have the same representative.
+
+## What is proved
+
+* `equiv_init`: `init n` starts with each node alone in its class.
+* `find_snd`, `rep_find`: `find` returns the representative of `i`, and changes no representative.
+* `same_snd`, `rep_same`: `same` decides `Equiv`, and changes no representative.
+* `equiv_union`: `union i j` merges the classes of `i` and `j`, and nothing else.
+* `union_snd`: `union` returns `true` iff `i` and `j` weren't equivalent.
+* `UF.numClasses_eq` (a field of `UF`): `numClasses` is the number of roots.
+-/
+
+namespace LeanUnionFind.UF
+
+/-! ## Definitions -/
+
+/-- The representative of `x`. Defined for every `x`, so that statements need no range proofs:
+    a number that isn't a node represents itself. -/
+def rep (uf : UF) (x : Nat) : Nat :=
+  if h : x < uf.parent.size then uf.root x h else x
+
+/-- `x` and `y` are equivalent (i.e. they are in the same class). -/
+def Equiv (uf : UF) (x y : Nat) : Prop := uf.rep x = uf.rep y
+
+theorem equiv_equivalence (uf : UF) : Equivalence uf.Equiv :=
+  ⟨fun _ => rfl, Eq.symm, Eq.trans⟩
+
+/-! ## Representatives -/
+
+variable {uf uf' : UF} {i j x y a b root₁ root₂ : Nat}
+
+theorem rep_eq_root (h : x < uf.parent.size) : uf.rep x = uf.root x h := by
+  simp [rep, h]
+
+/-- A number that isn't a node is its own representative. -/
+theorem rep_outside (h : uf.parent.size ≤ x) : uf.rep x = x := by
+  simp [rep, Nat.not_lt.2 h]
+
+/-- A root is its own representative. -/
+theorem rep_of_isRoot (h : uf.IsRoot x) : uf.rep x = x := by
+  rw [rep_eq_root h.lt, root]
+  simp [h.parent_eq]
+
+/-- A node and its parent have the same representative. -/
+theorem rep_parent (h : x < uf.parent.size) : uf.rep uf.parent[x] = uf.rep x := by
+  by_cases hp : uf.parent[x] = x
+  · rw [hp]
+  · rw [rep_eq_root h, rep_eq_root (uf.wf.parent_valid x h), root.eq_def uf x]
+    simp [hp]
+
+/-- The representative of a node is a root. -/
+theorem rep_isRoot (h : x < uf.parent.size) : uf.IsRoot (uf.rep x) := by
+  rw [rep_eq_root h]
+  fun_induction root uf x h with
+  | case1 x h p hp => exact ⟨h, hp⟩
+  | case2 x h p hp ih => exact ih
+
+theorem rep_rep : uf.rep (uf.rep x) = uf.rep x := by
+  by_cases h : x < uf.parent.size
+  · exact rep_of_isRoot (rep_isRoot h)
+  · rw [rep_outside (x := x) (by omega), rep_outside (by omega)]
+
+/-- `rep` is the only function that fixes the roots and gives a node and its parent the same
+    value. So to find `rep` after an update, guess it and check these properties. -/
+theorem rep_unique (f : Nat → Nat)
+    (outside : ∀ x, uf.parent.size ≤ x → f x = x)
+    (roots : ∀ x, uf.IsRoot x → f x = x)
+    (parents : ∀ x (h : x < uf.parent.size), f uf.parent[x] = f x) : uf.rep x = f x := by
+  by_cases h : x < uf.parent.size
+  · rw [rep_eq_root h]
+    fun_induction root uf x h with
+    | case1 x h p hp => exact (roots x ⟨h, hp⟩).symm
+    | case2 x h p hp ih => exact ih.trans (parents x h)
+  · rw [rep_outside (by omega), outside x (by omega)]
+
+/-- In a new structure, each node is alone in its class. -/
+theorem equiv_init {n : Nat} : (init n).Equiv x y ↔ x = y := by
+  have alone (z : Nat) : (init n).rep z = z :=
+    rep_unique id (fun _ _ => rfl) (fun _ _ => rfl) (by simp [init])
+  simp [Equiv, alone]
+
+/-! ## `find` -/
+
+/-- Linking a node to its grandparent changes no representative. -/
+theorem rep_halve (h : i < uf.parent.size) (hp : uf.parent[i] < uf.parent.size)
+    (hne : uf.parent[i] ≠ i)
+    (h' : uf'.parent = uf.parent.set! i uf.parent[uf.parent[i]]) : uf'.rep x = uf.rep x := by
+  have := uf.wf.grandparent_ne h hne
+  apply rep_unique
+  · intro x hx
+    exact rep_outside (by grind)
+  · intro x ⟨hx, eq⟩
+    exact rep_of_isRoot ⟨by grind, by grind⟩
+  · intro x hx
+    have := rep_parent h
+    have := rep_parent hp
+    have := @rep_parent uf x
+    grind
+
+/-- `find` changes no representative. -/
+theorem rep_find (h : i < uf.parent.size) : (uf.find i h).1.rep x = uf.rep x := by
+  fun_induction find uf i h with
+  | case1 => rfl
+  | case2 uf i h p hp hpar gp uf' ih => exact ih.trans (rep_halve h hpar hp rfl)
+
+/-- `find` returns the representative. -/
+theorem find_snd (h : i < uf.parent.size) : (uf.find i h).2 = uf.rep i := by
+  fun_induction find uf i h with
+  | case1 uf i h p hp => exact hp.trans (rep_of_isRoot ⟨h, hp⟩).symm
+  | case2 uf i h p hp hpar gp uf' ih =>
+    rw [ih, rep_halve h hpar hp rfl, rep_parent hpar, rep_parent h]
+
+/-- `find` changes no class. -/
+theorem equiv_find (h : i < uf.parent.size) : (uf.find i h).1.Equiv x y ↔ uf.Equiv x y := by
+  simp [Equiv, rep_find]
+
+/-! ## `same` -/
+
+variable (hi : i < uf.parent.size) (hj : j < uf.parent.size)
+
+theorem same_size : (uf.same i j hi hj).1.parent.size = uf.parent.size := by
+  simp [same, find_size]
+
+/-- `same` changes no representative. -/
+theorem rep_same : (uf.same i j hi hj).1.rep x = uf.rep x := by
+  simp [same, rep_find]
+
+/-- `same` changes no class. -/
+theorem equiv_same : (uf.same i j hi hj).1.Equiv x y ↔ uf.Equiv x y := by
+  simp [same, equiv_find]
+
+/-- `same` decides whether `i` and `j` are equivalent. -/
+theorem same_snd : (uf.same i j hi hj).2 = true ↔ uf.Equiv i j := by
+  simp [same, find_snd, rep_find, Equiv]
+
+/-! ## `union` -/
+
+/-- Linking a root `a` to another root `b` gives `b` as the representative of the whole class
+    of `a`, and changes no other. -/
+theorem rep_set_root (ha : uf.IsRoot a) (hb : uf.IsRoot b) (hne : a ≠ b)
+    (h' : uf'.parent = uf.parent.set! a b) :
+    uf'.rep x = if uf.rep x = a then b else uf.rep x := by
+  have ⟨_, _⟩ := ha
+  have ⟨_, _⟩ := hb
+  have := rep_of_isRoot ha
+  have := rep_of_isRoot hb
+  apply rep_unique (f := fun x => if uf.rep x = a then b else uf.rep x)
+  · intro x hx
+    have : uf.rep x = x := rep_outside (by grind)
+    grind
+  · intro x ⟨hx, eq⟩
+    have := @rep_of_isRoot uf x
+    have : uf.IsRoot x := ⟨by grind, by grind⟩
+    grind
+  · intro x hx
+    have := @rep_parent uf x
+    grind
+
+/-- `link` changes one entry of `parent`: one root goes under the other. -/
+theorem link_parent (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
+    (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent = uf.parent.set! root₁ root₂ ∨
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent = uf.parent.set! root₂ root₁ := by
+  fun_cases link uf root₁ root₂ hroot₁ hroot₂ hne <;> simp
+
+theorem link_size (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
+    (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent.size = uf.parent.size := by
+  rcases link_parent hroot₁ hroot₂ hne with h | h <;> simp [h]
+
+/-- `link root₁ root₂` merges the classes of `root₁` and `root₂`, and nothing else. -/
+theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
+    (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).Equiv x y ↔
+      uf.Equiv x y ∨ (uf.Equiv x root₁ ∧ uf.Equiv y root₂) ∨
+        (uf.Equiv x root₂ ∧ uf.Equiv y root₁) := by
+  simp only [Equiv, rep_of_isRoot hroot₁, rep_of_isRoot hroot₂]
+  rcases link_parent hroot₁ hroot₂ hne with h | h
+  · simp only [rep_set_root hroot₁ hroot₂ hne h]; grind
+  · simp only [rep_set_root hroot₂ hroot₁ hne.symm h]; grind
+
+theorem union_size : (uf.union i j hi hj).1.parent.size = uf.parent.size := by
+  simp only [union]
+  split <;> simp [link_size, find_size]
+
+/-- `union` returns `true` iff `i` and `j` weren't equivalent. -/
+theorem union_snd : (uf.union i j hi hj).2 = true ↔ ¬ uf.Equiv i j := by
+  simp only [union, find_snd, rep_find, Equiv]
+  split <;> simp_all
+
+/-- `union i j` merges the classes of `i` and `j`, and nothing else. -/
+theorem equiv_union : (uf.union i j hi hj).1.Equiv x y ↔
+    uf.Equiv x y ∨ (uf.Equiv x i ∧ uf.Equiv y j) ∨ (uf.Equiv x j ∧ uf.Equiv y i) := by
+  simp only [union]
+  split <;> rename_i h <;> simp only [find_snd, rep_find] at h
+  · simp only [Equiv, rep_find]; grind
+  · rw [equiv_link]; simp only [Equiv, find_snd, rep_find, rep_rep]
+
+end LeanUnionFind.UF
