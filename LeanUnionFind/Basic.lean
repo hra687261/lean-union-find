@@ -8,6 +8,7 @@ structure UF where
   numClasses : Nat
   maxRank : Nat
   wf : WF parent rank maxRank
+  numClasses_eq : numClasses = numRoots parent
 
 def UF.mk' (n : Nat) : UF where
   parent := Array.range n
@@ -15,6 +16,7 @@ def UF.mk' (n : Nat) : UF where
   numClasses := n
   maxRank := 0
   wf := WF.init n
+  numClasses_eq := (numRoots_range n).symm
 
 /-- Representative of `i` (the root of the tree representing its class), without
     modifying the structure. -/
@@ -33,7 +35,9 @@ def UF.find (uf : UF) (i : Nat) (h : i < uf.parent.size) : UF × Nat :=
   let gp := uf.parent[p]
   let uf' := { uf with
     parent := uf.parent.set! i gp,
-    wf := uf.wf.halve h }
+    wf := uf.wf.halve h,
+    numClasses_eq := by
+      rw [numRoots_set_nonroot h hp (uf.wf.grandparent_ne h hp), uf.numClasses_eq] }
   find uf' gp (by simpa [uf'] using uf.wf.parent_valid p hpar)
 termination_by uf.maxRank - uf.rank[i]!
 decreasing_by exact uf.wf.grandparent_decreasing h hp
@@ -77,19 +81,25 @@ def UF.link (uf : UF) (iRoot jRoot : Nat)
     { uf with
       parent := uf.parent.set! iRoot jRoot,
       numClasses := uf.numClasses - 1,
-      wf := uf.wf.link hi' hj' hlt }
+      wf := uf.wf.link hi' hj' hlt,
+      numClasses_eq := by
+        rw [numRoots_set_root hiRoot.lt hiRoot.parent_eq hne.symm, uf.numClasses_eq] }
   else if hgt : iRank > jRank then
     { uf with
       parent := uf.parent.set! jRoot iRoot,
       numClasses := uf.numClasses - 1,
-      wf := uf.wf.link hj' hi' hgt }
+      wf := uf.wf.link hj' hi' hgt,
+      numClasses_eq := by
+        rw [numRoots_set_root hjRoot.lt hjRoot.parent_eq hne, uf.numClasses_eq] }
   else
     { uf with
       parent := uf.parent.set! jRoot iRoot,
       rank := uf.rank.set! iRoot (iRank + 1),
       numClasses := uf.numClasses - 1,
       maxRank := max uf.maxRank (iRank + 1),
-      wf := uf.wf.linkEq hiRoot.lt hne hiRoot.parent_eq hi' hj' (by omega) }
+      wf := uf.wf.linkEq hiRoot.lt hne hiRoot.parent_eq hi' hj' (by omega),
+      numClasses_eq := by
+        rw [numRoots_set_root hjRoot.lt hjRoot.parent_eq hne, uf.numClasses_eq] }
 
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).

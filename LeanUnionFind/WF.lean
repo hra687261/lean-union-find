@@ -57,4 +57,41 @@ theorem WF.grandparent_decreasing (wf : WF parent rank maxRank) {i : Nat}
   have ⟨size_eq, valid, lt, le⟩ := wf
   grind
 
+/-- The grandparent of a non-root is another node. -/
+theorem WF.grandparent_ne (wf : WF parent rank maxRank) {i : Nat}
+    (h : i < parent.size) (hp : parent[i] ≠ i) :
+    have := wf.parent_valid i h
+    parent[parent[i]] ≠ i := by
+  have := wf.grandparent_decreasing h hp
+  grind
+
+/-! ## Number of roots -/
+
+/-- The number of nodes that are their own parent. -/
+def numRoots (parent : Array Nat) : Nat :=
+  (List.range parent.size).countP fun i => parent[i]! = i
+
+theorem numRoots_range (n : Nat) : numRoots (Array.range n) = n := by
+  simp only [numRoots, Array.size_range]
+  rw [List.countP_eq_length.2] <;> simp +contextual
+
+/-- Changing the parent of a non-root, without making it a root, keeps the number of roots. -/
+theorem numRoots_set_nonroot {i p : Nat} (h : i < parent.size) (hi : parent[i] ≠ i)
+    (hp : p ≠ i) : numRoots (parent.set! i p) = numRoots parent := by
+  simp only [numRoots, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds]
+  apply List.countP_congr
+  grind
+
+/-- Giving a root another parent removes one root. -/
+theorem numRoots_set_root {i p : Nat} (h : i < parent.size) (hi : parent[i] = i)
+    (hp : p ≠ i) : numRoots (parent.set! i p) = numRoots parent - 1 := by
+  have key : ∀ n, (List.range n).countP (fun j => parent[j]! = j) =
+      (List.range n).countP (fun j => (parent.set! i p)[j]! = j) + if i < n then 1 else 0 := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ n ih => simp only [List.range_succ, List.countP_append, ih]; grind
+  simp only [numRoots, Array.set!_eq_setIfInBounds, Array.size_setIfInBounds] at *
+  grind
+
 end LeanUnionFind
