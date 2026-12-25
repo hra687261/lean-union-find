@@ -73,35 +73,35 @@ theorem find_keeps_isRoot (uf : UF) (i : Nat) (h : i < uf.parent.size) {r : Nat}
     exact ih ⟨by grind, by grind⟩
 
 /-- Merges the classes of two distinct roots by linking the one with the lower rank to the other. -/
-def link (uf : UF) (iRoot jRoot : Nat)
-    (hiRoot : uf.IsRoot iRoot) (hjRoot : uf.IsRoot jRoot) (hne : iRoot ≠ jRoot) : UF :=
-  have hi' : iRoot < uf.rank.size := uf.wf.size_eq ▸ hiRoot.lt
-  have hj' : jRoot < uf.rank.size := uf.wf.size_eq ▸ hjRoot.lt
-  let iRank := uf.rank[iRoot]
-  let jRank := uf.rank[jRoot]
-  if hlt : iRank < jRank then
+def link (uf : UF) (root₁ root₂ : Nat)
+    (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂) (hne : root₁ ≠ root₂) : UF :=
+  have lt₁ : root₁ < uf.rank.size := uf.wf.size_eq ▸ hroot₁.lt
+  have lt₂ : root₂ < uf.rank.size := uf.wf.size_eq ▸ hroot₂.lt
+  let rank₁ := uf.rank[root₁]
+  let rank₂ := uf.rank[root₂]
+  if hlt : rank₁ < rank₂ then
     { uf with
-      parent := uf.parent.set! iRoot jRoot,
+      parent := uf.parent.set! root₁ root₂,
       numClasses := uf.numClasses - 1,
-      wf := uf.wf.link hi' hj' hlt,
+      wf := uf.wf.link lt₁ lt₂ hlt,
       numClasses_eq := by
-        rw [numRoots_set_root hiRoot.lt hiRoot.parent_eq hne.symm, uf.numClasses_eq] }
-  else if hgt : iRank > jRank then
+        rw [numRoots_set_root hroot₁.lt hroot₁.parent_eq hne.symm, uf.numClasses_eq] }
+  else if hgt : rank₁ > rank₂ then
     { uf with
-      parent := uf.parent.set! jRoot iRoot,
+      parent := uf.parent.set! root₂ root₁,
       numClasses := uf.numClasses - 1,
-      wf := uf.wf.link hj' hi' hgt,
+      wf := uf.wf.link lt₂ lt₁ hgt,
       numClasses_eq := by
-        rw [numRoots_set_root hjRoot.lt hjRoot.parent_eq hne, uf.numClasses_eq] }
+        rw [numRoots_set_root hroot₂.lt hroot₂.parent_eq hne, uf.numClasses_eq] }
   else
     { uf with
-      parent := uf.parent.set! jRoot iRoot,
-      rank := uf.rank.set! iRoot (iRank + 1),
+      parent := uf.parent.set! root₂ root₁,
+      rank := uf.rank.set! root₁ (rank₁ + 1),
       numClasses := uf.numClasses - 1,
-      maxRank := max uf.maxRank (iRank + 1),
-      wf := uf.wf.linkEq hiRoot.lt hne hiRoot.parent_eq hi' hj' (by omega),
+      maxRank := max uf.maxRank (rank₁ + 1),
+      wf := uf.wf.linkEq hroot₁.lt hne hroot₁.parent_eq lt₁ lt₂ (by omega),
       numClasses_eq := by
-        rw [numRoots_set_root hjRoot.lt hjRoot.parent_eq hne, uf.numClasses_eq] }
+        rw [numRoots_set_root hroot₂.lt hroot₂.parent_eq hne, uf.numClasses_eq] }
 
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
@@ -109,28 +109,28 @@ def link (uf : UF) (iRoot jRoot : Nat)
 def union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
     UF × Bool :=
   match h₁ : uf.find i hi with
-  | (uf₁, iRoot) =>
+  | (uf₁, root₁) =>
   match h₂ : uf₁.find j (by have := uf.find_size i hi; grind) with
-  | (uf₂, jRoot) =>
-  if hne : iRoot = jRoot then (uf₂, false)
+  | (uf₂, root₂) =>
+  if hne : root₁ = root₂ then (uf₂, false)
   else
-    -- `iRoot` is a root after the first `find`, and the second one keeps it a root
-    have hiRoot : uf₂.IsRoot iRoot := by
+    -- `root₁` is a root after the first `find`, and the second one keeps it a root
+    have hroot₁ : uf₂.IsRoot root₁ := by
       have := uf.find_isRoot i hi
-      have := uf₁.find_keeps_isRoot j (r := iRoot)
+      have := uf₁.find_keeps_isRoot j (r := root₁)
       grind
-    have hjRoot : uf₂.IsRoot jRoot := by
+    have hroot₂ : uf₂.IsRoot root₂ := by
       have := uf₁.find_isRoot j
       grind
-    (uf₂.link iRoot jRoot hiRoot hjRoot hne, true)
+    (uf₂.link root₁ root₂ hroot₁ hroot₂ hne, true)
 
 /-- Whether `i` and `j` are in the same class. -/
 def same (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
     UF × Bool :=
   match h₁ : uf.find i hi with
-  | (uf₁, iRoot) =>
+  | (uf₁, root₁) =>
   match uf₁.find j (by have := uf.find_size i hi; grind) with
-  | (uf₂, jRoot) => (uf₂, iRoot == jRoot)
+  | (uf₂, root₂) => (uf₂, root₁ == root₂)
 
 /-- The classes, as lists of elements, grouped by root. -/
 def classes (uf: UF): List (List Nat) := Id.run do
