@@ -20,29 +20,25 @@ theorem WF.init (n : Nat) : WF (Array.range n) (Array.replicate n 0) 0 := by
 
 /-- Linking `i` to its grandparent preserves `WF`: ranks still increase, because
     `rank[i] < rank[p] ≤ rank[gp]`, where `p` is the parent of `i` and `gp` its grandparent. -/
-theorem WF.halve (wf : WF parent rank maxRank) (i : Nat) :
-    WF (parent.set! i parent[parent[i]!]!) rank maxRank := by
+theorem WF.halve (wf : WF parent rank maxRank) {i : Nat} (h : i < parent.size) :
+    have := wf.parent_valid i h
+    WF (parent.set! i parent[parent[i]]) rank maxRank := by
   have ⟨size_eq, valid, lt, le⟩ := wf
   constructor <;> grind
 
-/-- If `a[i]!` is not 0, then `i` is in range, because out-of-range reads give 0. -/
-theorem lt_size_of_pos {a : Array Nat} {i : Nat} (h : 0 < a[i]!) : i < a.size := by
-  by_cases hi : i < a.size
-  · exact hi
-  · simp [getElem!_neg, hi] at h
-
-/-- Linking `a` under a node of higher rank preserves `WF`. -/
-theorem WF.link (wf : WF parent rank maxRank) {a b : Nat} (h : rank[a]! < rank[b]!) :
+/-- Linking `a` under a node `b` of higher rank preserves `WF`. -/
+theorem WF.link (wf : WF parent rank maxRank) {a b : Nat} (ha : a < rank.size)
+    (hb : b < rank.size) (h : rank[a] < rank[b]) :
     WF (parent.set! a b) rank maxRank := by
   have ⟨size_eq, valid, lt, le⟩ := wf
-  have hb : b < rank.size := lt_size_of_pos (by omega)
   constructor <;> grind
 
 /-- Linking `b` under a root `a` of equal rank, whose rank goes up by one, preserves `WF`.
     `a` must be a root: otherwise its new rank could reach its parent's. -/
 theorem WF.linkEq (wf : WF parent rank maxRank) {a b : Nat} (ha : a < parent.size)
-    (hne : a ≠ b) (root : parent[a]! = a) (h : rank[a]! = rank[b]!) :
-    WF (parent.set! b a) (rank.set! a (rank[a]! + 1)) (max maxRank (rank[a]! + 1)) := by
+    (hne : a ≠ b) (root : parent[a] = a)
+    (ha' : a < rank.size) (hb : b < rank.size) (h : rank[a] = rank[b]) :
+    WF (parent.set! b a) (rank.set! a (rank[a] + 1)) (max maxRank (rank[a] + 1)) := by
   have ⟨size_eq, valid, lt, le⟩ := wf
   constructor <;> grind
 
@@ -56,7 +52,8 @@ theorem WF.parent_decreasing (wf : WF parent rank maxRank) {i : Nat}
 
 theorem WF.grandparent_decreasing (wf : WF parent rank maxRank) {i : Nat}
     (h : i < parent.size) (hp : parent[i] ≠ i) :
-    maxRank - rank[parent[parent[i]]!]! < maxRank - rank[i]! := by
+    have := wf.parent_valid i h
+    maxRank - rank[parent[parent[i]]]! < maxRank - rank[i]! := by
   have ⟨size_eq, valid, lt, le⟩ := wf
   grind
 

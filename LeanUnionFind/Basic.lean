@@ -29,11 +29,12 @@ decreasing_by exact uf.wf.parent_decreasing h hp
 def UF.find (uf : UF) (i : Nat) (h : i < uf.parent.size) : UF × Nat :=
   let p := uf.parent[i]
   if hp : p = i then (uf, p) else
-  let gp := uf.parent[p]!
+  have hpar : p < uf.parent.size := uf.wf.parent_valid i h
+  let gp := uf.parent[p]
   let uf' := { uf with
     parent := uf.parent.set! i gp,
-    wf := by simpa [gp, p, h] using uf.wf.halve i }
-  find uf' gp (by have := uf.wf.parent_valid; grind)
+    wf := uf.wf.halve h }
+  find uf' gp (by simpa [uf'] using uf.wf.parent_valid p hpar)
 termination_by uf.maxRank - uf.rank[i]!
 decreasing_by exact uf.wf.grandparent_decreasing h hp
 
@@ -42,28 +43,28 @@ theorem UF.find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
     (uf.find i h).1.parent.size = uf.parent.size := by
   fun_induction UF.find uf i h with
   | case1 => rfl
-  | case2 uf i h p hp gp uf' ih => simpa [uf'] using ih
+  | case2 uf i h p hp hpar gp uf' ih => simpa [uf'] using ih
 
 /-- `find` returns a node. -/
 theorem UF.find_lt (uf : UF) (i : Nat) (h : i < uf.parent.size) :
     (uf.find i h).2 < (uf.find i h).1.parent.size := by
   fun_induction UF.find uf i h with
   | case1 uf i h p hp => grind
-  | case2 uf i h p hp gp uf' ih => exact ih
+  | case2 uf i h p hp hpar gp uf' ih => exact ih
 
 /-- `find` returns a root. -/
 theorem UF.find_root (uf : UF) (i : Nat) (h : i < uf.parent.size) :
     (uf.find i h).1.parent[(uf.find i h).2]! = (uf.find i h).2 := by
   fun_induction UF.find uf i h with
   | case1 uf i h p hp => grind
-  | case2 uf i h p hp gp uf' ih => exact ih
+  | case2 uf i h p hp hpar gp uf' ih => exact ih
 
 /-- `find` keeps existing roots as roots. -/
 theorem UF.find_keeps_root (uf : UF) (i : Nat) (h : i < uf.parent.size) (r : Nat)
     (hr : uf.parent[r]! = r) : (uf.find i h).1.parent[r]! = r := by
   fun_induction UF.find uf i h with
   | case1 => exact hr
-  | case2 uf i h p hp gp uf' ih => apply ih; grind
+  | case2 uf i h p hp hpar gp uf' ih => apply ih; grind
 
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
@@ -76,26 +77,32 @@ def UF.union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent
   | (uf₂, jRoot) =>
   if hne : iRoot = jRoot then (uf₂, false)
   else
-    let iRank := uf₂.rank[iRoot]!
-    let jRank := uf₂.rank[jRoot]!
+    -- both roots are nodes of `uf₂`
+    have ha : iRoot < uf₂.parent.size := by
+      have := uf.find_lt i hi
+      have := uf₁.find_size j
+      grind
+    have hb : jRoot < uf₂.parent.size := by
+      have := uf₁.find_lt j
+      grind
+    have hi₂ : iRoot < uf₂.rank.size := uf₂.wf.size_eq ▸ ha
+    have hj₂ : jRoot < uf₂.rank.size := uf₂.wf.size_eq ▸ hb
+    let iRank := uf₂.rank[iRoot]
+    let jRank := uf₂.rank[jRoot]
     if hlt : iRank < jRank then
       ({ uf₂ with
         parent := uf₂.parent.set! iRoot jRoot,
         numClasses := uf₂.numClasses - 1,
-        wf := uf₂.wf.link hlt },
+        wf := uf₂.wf.link hi₂ hj₂ hlt },
       true)
     else if hgt : iRank > jRank then
       ({ uf₂ with
         parent := uf₂.parent.set! jRoot iRoot,
         numClasses := uf₂.numClasses - 1,
-        wf := uf₂.wf.link hgt },
+        wf := uf₂.wf.link hj₂ hi₂ hgt },
       true)
     else
-      have ha : iRoot < uf₂.parent.size := by
-        have := uf.find_lt i hi
-        have := uf₁.find_size j
-        grind
-      have root : uf₂.parent[iRoot]! = iRoot := by
+      have root : uf₂.parent[iRoot] = iRoot := by
         have root₁ := uf.find_root i hi          -- a root after the first find
         have keeps := uf₁.find_keeps_root j      -- the second find keeps roots
         grind
@@ -104,7 +111,7 @@ def UF.union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent
         rank := uf₂.rank.set! iRoot (iRank + 1),
         numClasses := uf₂.numClasses - 1,
         maxRank := max uf₂.maxRank (iRank + 1),
-        wf := uf₂.wf.linkEq ha hne root (by omega) },
+        wf := uf₂.wf.linkEq ha hne root hi₂ hj₂ (by omega) },
       true)
 
 /-- Whether `i` and `j` are in the same class. -/
