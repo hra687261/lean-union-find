@@ -45,26 +45,51 @@ theorem UF.find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
   | case1 => rfl
   | case2 uf i h p hp hpar gp uf' ih => simpa [uf'] using ih
 
-/-- `find` returns a node. -/
-theorem UF.find_lt (uf : UF) (i : Nat) (h : i < uf.parent.size) :
-    (uf.find i h).2 < (uf.find i h).1.parent.size := by
-  fun_induction UF.find uf i h with
-  | case1 uf i h p hp => grind
-  | case2 uf i h p hp hpar gp uf' ih => exact ih
+/-- `r` is a node and its own parent. -/
+structure UF.IsRoot (uf : UF) (r : Nat) : Prop where
+  lt : r < uf.parent.size
+  parent_eq : uf.parent[r] = r
 
-/-- `find` returns a root. -/
-theorem UF.find_root (uf : UF) (i : Nat) (h : i < uf.parent.size) :
-    (uf.find i h).1.parent[(uf.find i h).2]! = (uf.find i h).2 := by
+/-- The node returned by `find` is a root of the updated structure. -/
+theorem UF.find_isRoot (uf : UF) (i : Nat) (h : i < uf.parent.size) :
+    (uf.find i h).1.IsRoot (uf.find i h).2 := by
   fun_induction UF.find uf i h with
-  | case1 uf i h p hp => grind
+  | case1 uf i h p hp => exact ⟨by grind, by grind⟩
   | case2 uf i h p hp hpar gp uf' ih => exact ih
 
 /-- `find` keeps existing roots as roots. -/
-theorem UF.find_keeps_root (uf : UF) (i : Nat) (h : i < uf.parent.size) (r : Nat)
-    (hr : uf.parent[r]! = r) : (uf.find i h).1.parent[r]! = r := by
+theorem UF.find_keeps_isRoot (uf : UF) (i : Nat) (h : i < uf.parent.size) {r : Nat}
+    (hr : uf.IsRoot r) : (uf.find i h).1.IsRoot r := by
   fun_induction UF.find uf i h with
   | case1 => exact hr
-  | case2 uf i h p hp hpar gp uf' ih => apply ih; grind
+  | case2 uf i h p hp hpar gp uf' ih =>
+    have ⟨_, _⟩ := hr
+    exact ih ⟨by grind, by grind⟩
+
+/-- Merges the classes of two distinct roots by linking the one with the lower rank to the other. -/
+def UF.link (uf : UF) (iRoot jRoot : Nat)
+    (hiRoot : uf.IsRoot iRoot) (hjRoot : uf.IsRoot jRoot) (hne : iRoot ≠ jRoot) : UF :=
+  have hi' : iRoot < uf.rank.size := uf.wf.size_eq ▸ hiRoot.lt
+  have hj' : jRoot < uf.rank.size := uf.wf.size_eq ▸ hjRoot.lt
+  let iRank := uf.rank[iRoot]
+  let jRank := uf.rank[jRoot]
+  if hlt : iRank < jRank then
+    { uf with
+      parent := uf.parent.set! iRoot jRoot,
+      numClasses := uf.numClasses - 1,
+      wf := uf.wf.link hi' hj' hlt }
+  else if hgt : iRank > jRank then
+    { uf with
+      parent := uf.parent.set! jRoot iRoot,
+      numClasses := uf.numClasses - 1,
+      wf := uf.wf.link hj' hi' hgt }
+  else
+    { uf with
+      parent := uf.parent.set! jRoot iRoot,
+      rank := uf.rank.set! iRoot (iRank + 1),
+      numClasses := uf.numClasses - 1,
+      maxRank := max uf.maxRank (iRank + 1),
+      wf := uf.wf.linkEq hiRoot.lt hne hiRoot.parent_eq hi' hj' (by omega) }
 
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
@@ -77,42 +102,15 @@ def UF.union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent
   | (uf₂, jRoot) =>
   if hne : iRoot = jRoot then (uf₂, false)
   else
-    -- both roots are nodes of `uf₂`
-    have ha : iRoot < uf₂.parent.size := by
-      have := uf.find_lt i hi
-      have := uf₁.find_size j
+    -- `iRoot` is a root after the first `find`, and the second one keeps it a root
+    have hiRoot : uf₂.IsRoot iRoot := by
+      have := uf.find_isRoot i hi
+      have := uf₁.find_keeps_isRoot j (r := iRoot)
       grind
-    have hb : jRoot < uf₂.parent.size := by
-      have := uf₁.find_lt j
+    have hjRoot : uf₂.IsRoot jRoot := by
+      have := uf₁.find_isRoot j
       grind
-    have hi₂ : iRoot < uf₂.rank.size := uf₂.wf.size_eq ▸ ha
-    have hj₂ : jRoot < uf₂.rank.size := uf₂.wf.size_eq ▸ hb
-    let iRank := uf₂.rank[iRoot]
-    let jRank := uf₂.rank[jRoot]
-    if hlt : iRank < jRank then
-      ({ uf₂ with
-        parent := uf₂.parent.set! iRoot jRoot,
-        numClasses := uf₂.numClasses - 1,
-        wf := uf₂.wf.link hi₂ hj₂ hlt },
-      true)
-    else if hgt : iRank > jRank then
-      ({ uf₂ with
-        parent := uf₂.parent.set! jRoot iRoot,
-        numClasses := uf₂.numClasses - 1,
-        wf := uf₂.wf.link hj₂ hi₂ hgt },
-      true)
-    else
-      have root : uf₂.parent[iRoot] = iRoot := by
-        have root₁ := uf.find_root i hi          -- a root after the first find
-        have keeps := uf₁.find_keeps_root j      -- the second find keeps roots
-        grind
-      ({ uf₂ with
-        parent := uf₂.parent.set! jRoot iRoot,
-        rank := uf₂.rank.set! iRoot (iRank + 1),
-        numClasses := uf₂.numClasses - 1,
-        maxRank := max uf₂.maxRank (iRank + 1),
-        wf := uf₂.wf.linkEq ha hne root hi₂ hj₂ (by omega) },
-      true)
+    (uf₂.link iRoot jRoot hiRoot hjRoot hne, true)
 
 /-- Whether `i` and `j` are in the same class. -/
 def UF.same (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent.size) :
