@@ -117,7 +117,7 @@ def union (uf : UF) (i j : Nat) (hi : i < uf.size := by uf_range)
     (hj : j < uf.size := by uf_range) : UF × Bool :=
   match h₁ : uf.find i hi with
   | (uf₁, root₁) =>
-  match h₂ : uf₁.find j (by have := uf.find_size i hi; grind) with
+  match h₂ : uf₁.find j with
   | (uf₂, root₂) =>
   if hne : root₁ = root₂ then (uf₂, false)
   else
@@ -136,7 +136,7 @@ def same (uf : UF) (i j : Nat) (hi : i < uf.size := by uf_range)
     (hj : j < uf.size := by uf_range) : UF × Bool :=
   match h₁ : uf.find i hi with
   | (uf₁, root₁) =>
-  match uf₁.find j (by have := uf.find_size i hi; grind) with
+  match uf₁.find j with
   | (uf₂, root₂) => (uf₂, root₁ == root₂)
 
 /-- The classes, as lists of elements, grouped by root. -/
