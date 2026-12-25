@@ -12,95 +12,52 @@ structure WF (parent rank : Array Nat) (maxRank : Nat) : Prop where
     parent[i] ≠ i → rank[i] < rank[parent[i]]'(size_eq ▸ parent_valid i h)
   rank_le_max : ∀ i (h : i < parent.size), rank[i] ≤ maxRank
 
-/-- The initial state is well-formed: `n` nodes, each alone in its class. -/
-theorem WF.init (n : Nat) : WF (Array.range n) (Array.replicate n 0) 0 where
-  size_eq := by simp
-  parent_valid := by simp
-  rank_lt_parent := by simp
-  rank_le_max := by simp
+variable {parent rank : Array Nat} {maxRank : Nat}
 
-/-- Linking `i` to its grandparent preserves `WF`. -/
-theorem WF.halve {parent rank : Array Nat} {maxRank : Nat}
-    (wf : WF parent rank maxRank) (i : Nat) :
-    WF (parent.set! i parent[parent[i]!]!) rank maxRank where
-  size_eq := by simp [wf.size_eq]
-  parent_valid := by
-    have valid := wf.parent_valid
-    grind
-  rank_lt_parent := by
-    have size_eq := wf.size_eq
-    have valid := wf.parent_valid
-    have lt := wf.rank_lt_parent
-    grind
-  rank_le_max := by
-    have le := wf.rank_le_max
-    simpa using le
+/-- The initial state is well-formed: `n` nodes, each alone in its class. -/
+theorem WF.init (n : Nat) : WF (Array.range n) (Array.replicate n 0) 0 := by
+  constructor <;> simp
+
+/-- Linking `i` to its grandparent preserves `WF`: ranks still increase, because
+    `rank[i] < rank[p] ≤ rank[gp]`, where `p` is the parent of `i` and `gp` its grandparent. -/
+theorem WF.halve (wf : WF parent rank maxRank) (i : Nat) :
+    WF (parent.set! i parent[parent[i]!]!) rank maxRank := by
+  have ⟨size_eq, valid, lt, le⟩ := wf
+  constructor <;> grind
+
+/-- If `a[i]!` is not 0, then `i` is in range, because out-of-range reads give 0. -/
+theorem lt_size_of_pos {a : Array Nat} {i : Nat} (h : 0 < a[i]!) : i < a.size := by
+  by_cases hi : i < a.size
+  · exact hi
+  · simp [getElem!_neg, hi] at h
 
 /-- Linking `a` under a node of higher rank preserves `WF`. -/
-theorem WF.link {parent rank : Array Nat} {maxRank : Nat}
-    (wf : WF parent rank maxRank) {a b : Nat} (h : rank[a]! < rank[b]!) :
-    WF (parent.set! a b) rank maxRank where
-  size_eq := by simp [wf.size_eq]
-  parent_valid := by
-    have hb : b < parent.size := by
-      rw [wf.size_eq]
-      by_cases hb : b < rank.size
-      · exact hb
-      · simp [getElem!_neg, hb] at h
-    intro j hj
-    have valid := wf.parent_valid j (by simpa using hj)
-    grind
-  rank_lt_parent := by
-    have size_eq := wf.size_eq
-    have valid := wf.parent_valid
-    have lt := wf.rank_lt_parent
-    grind
-  rank_le_max := by simpa using wf.rank_le_max
+theorem WF.link (wf : WF parent rank maxRank) {a b : Nat} (h : rank[a]! < rank[b]!) :
+    WF (parent.set! a b) rank maxRank := by
+  have ⟨size_eq, valid, lt, le⟩ := wf
+  have hb : b < rank.size := lt_size_of_pos (by omega)
+  constructor <;> grind
 
-/-- Linking `b` under a root `a` of equal rank, whose rank goes up by one, preserves `WF`. -/
-theorem WF.linkEq {parent rank : Array Nat} {maxRank : Nat}
-    (wf : WF parent rank maxRank) {a b : Nat}
+/-- Linking `b` under a root `a` of equal rank, whose rank goes up by one, preserves `WF`.
+    `a` must be a root: otherwise its new rank could reach its parent's. -/
+theorem WF.linkEq (wf : WF parent rank maxRank) {a b : Nat} (ha : a < parent.size)
     (hne : a ≠ b) (root : parent[a]! = a) (h : rank[a]! = rank[b]!) :
-    WF (parent.set! b a) (rank.set! a (rank[a]! + 1)) (max maxRank (rank[a]! + 1)) where
-  size_eq := by simp [wf.size_eq]
-  parent_valid := by
-    intro j hj
-    have hj : j < parent.size := by simpa using hj
-    have ha : a < parent.size := by
-      by_cases ha : a < parent.size
-      · exact ha
-      · simp [getElem!_neg, ha] at root  -- out of range: parent[a]! = 0
-        omega
-    have valid := wf.parent_valid j hj
-    grind
-  rank_lt_parent := by
-    have size_eq := wf.size_eq
-    have valid := wf.parent_valid
-    have lt := wf.rank_lt_parent
-    grind
-  rank_le_max := by
-    have size_eq := wf.size_eq
-    have le := wf.rank_le_max
-    grind
+    WF (parent.set! b a) (rank.set! a (rank[a]! + 1)) (max maxRank (rank[a]! + 1)) := by
+  have ⟨size_eq, valid, lt, le⟩ := wf
+  constructor <;> grind
 
 /-! ## Termination: `maxRank - rank[i]` decreases on the way to the root -/
 
-theorem WF.parent_decreasing {parent rank : Array Nat} {maxRank : Nat}
-    (wf : WF parent rank maxRank) {i : Nat} (h : i < parent.size) (hp : parent[i] ≠ i) :
+theorem WF.parent_decreasing (wf : WF parent rank maxRank) {i : Nat}
+    (h : i < parent.size) (hp : parent[i] ≠ i) :
     maxRank - rank[parent[i]]! < maxRank - rank[i]! := by
-  have size_eq := wf.size_eq
-  have valid := wf.parent_valid
-  have lt := wf.rank_lt_parent
-  have le := wf.rank_le_max
+  have ⟨size_eq, valid, lt, le⟩ := wf
   grind
 
-theorem WF.grandparent_decreasing {parent rank : Array Nat} {maxRank : Nat}
-    (wf : WF parent rank maxRank) {i : Nat} (h : i < parent.size) (hp : parent[i] ≠ i) :
+theorem WF.grandparent_decreasing (wf : WF parent rank maxRank) {i : Nat}
+    (h : i < parent.size) (hp : parent[i] ≠ i) :
     maxRank - rank[parent[parent[i]]!]! < maxRank - rank[i]! := by
-  have size_eq := wf.size_eq
-  have valid := wf.parent_valid
-  have lt := wf.rank_lt_parent
-  have le := wf.rank_le_max
+  have ⟨size_eq, valid, lt, le⟩ := wf
   grind
 
 end LeanUnionFind

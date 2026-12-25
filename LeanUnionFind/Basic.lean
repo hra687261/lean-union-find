@@ -44,6 +44,13 @@ theorem UF.find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
   | case1 => rfl
   | case2 uf i h p hp gp uf' ih => simpa [uf'] using ih
 
+/-- `find` returns a node. -/
+theorem UF.find_lt (uf : UF) (i : Nat) (h : i < uf.parent.size) :
+    (uf.find i h).2 < (uf.find i h).1.parent.size := by
+  fun_induction UF.find uf i h with
+  | case1 uf i h p hp => grind
+  | case2 uf i h p hp gp uf' ih => exact ih
+
 /-- `find` returns a root. -/
 theorem UF.find_root (uf : UF) (i : Nat) (h : i < uf.parent.size) :
     (uf.find i h).1.parent[(uf.find i h).2]! = (uf.find i h).2 := by
@@ -84,6 +91,10 @@ def UF.union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent
         wf := uf₂.wf.link hgt },
       true)
     else
+      have ha : iRoot < uf₂.parent.size := by
+        have := uf.find_lt i hi
+        have := uf₁.find_size j
+        grind
       have root : uf₂.parent[iRoot]! = iRoot := by
         have root₁ := uf.find_root i hi          -- a root after the first find
         have keeps := uf₁.find_keeps_root j      -- the second find keeps roots
@@ -93,7 +104,7 @@ def UF.union (uf : UF) (i j : Nat) (hi : i < uf.parent.size) (hj : j < uf.parent
         rank := uf₂.rank.set! iRoot (iRank + 1),
         numClasses := uf₂.numClasses - 1,
         maxRank := max uf₂.maxRank (iRank + 1),
-        wf := uf₂.wf.linkEq hne root (by omega) },
+        wf := uf₂.wf.linkEq ha hne root (by omega) },
       true)
 
 /-- Whether `i` and `j` are in the same class. -/
