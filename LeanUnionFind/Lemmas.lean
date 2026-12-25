@@ -22,7 +22,7 @@ namespace LeanUnionFind.UF
 /-- The representative of `x`. Defined for every `x`, so that statements need no range proofs:
     a number that isn't a node represents itself. -/
 def rep (uf : UF) (x : Nat) : Nat :=
-  if h : x < uf.parent.size then uf.root x h else x
+  if h : x < uf.size then uf.root x h else x
 
 /-- `x` and `y` are equivalent (i.e. they are in the same class). -/
 def Equiv (uf : UF) (x y : Nat) : Prop := uf.rep x = uf.rep y
@@ -34,11 +34,11 @@ theorem equiv_equivalence (uf : UF) : Equivalence uf.Equiv :=
 
 variable {uf uf' : UF} {i j x y a b root₁ root₂ : Nat}
 
-theorem rep_eq_root (h : x < uf.parent.size) : uf.rep x = uf.root x h := by
+theorem rep_eq_root (h : x < uf.size) : uf.rep x = uf.root x h := by
   simp [rep, h]
 
 /-- A number that isn't a node is its own representative. -/
-theorem rep_outside (h : uf.parent.size ≤ x) : uf.rep x = x := by
+theorem rep_outside (h : uf.size ≤ x) : uf.rep x = x := by
   simp [rep, Nat.not_lt.2 h]
 
 /-- A root is its own representative. -/
@@ -47,31 +47,31 @@ theorem rep_of_isRoot (h : uf.IsRoot x) : uf.rep x = x := by
   simp [h.parent_eq]
 
 /-- A node and its parent have the same representative. -/
-theorem rep_parent (h : x < uf.parent.size) : uf.rep uf.parent[x] = uf.rep x := by
+theorem rep_parent (h : x < uf.size) : uf.rep uf.parent[x] = uf.rep x := by
   by_cases hp : uf.parent[x] = x
   · rw [hp]
   · rw [rep_eq_root h, rep_eq_root (uf.wf.parent_valid x h), root.eq_def uf x]
     simp [hp]
 
 /-- The representative of a node is a root. -/
-theorem rep_isRoot (h : x < uf.parent.size) : uf.IsRoot (uf.rep x) := by
+theorem rep_isRoot (h : x < uf.size) : uf.IsRoot (uf.rep x) := by
   rw [rep_eq_root h]
   fun_induction root uf x h with
   | case1 x h p hp => exact ⟨h, hp⟩
   | case2 x h p hp ih => exact ih
 
 theorem rep_rep : uf.rep (uf.rep x) = uf.rep x := by
-  by_cases h : x < uf.parent.size
+  by_cases h : x < uf.size
   · exact rep_of_isRoot (rep_isRoot h)
   · rw [rep_outside (x := x) (by omega), rep_outside (by omega)]
 
 /-- `rep` is the only function that fixes the roots and gives a node and its parent the same
     value. So to find `rep` after an update, guess it and check these properties. -/
 theorem rep_unique (f : Nat → Nat)
-    (outside : ∀ x, uf.parent.size ≤ x → f x = x)
+    (outside : ∀ x, uf.size ≤ x → f x = x)
     (roots : ∀ x, uf.IsRoot x → f x = x)
-    (parents : ∀ x (h : x < uf.parent.size), f uf.parent[x] = f x) : uf.rep x = f x := by
-  by_cases h : x < uf.parent.size
+    (parents : ∀ x (h : x < uf.size), f uf.parent[x] = f x) : uf.rep x = f x := by
+  by_cases h : x < uf.size
   · rw [rep_eq_root h]
     fun_induction root uf x h with
     | case1 x h p hp => exact (roots x ⟨h, hp⟩).symm
@@ -87,7 +87,7 @@ theorem equiv_init {n : Nat} : (init n).Equiv x y ↔ x = y := by
 /-! ## `find` -/
 
 /-- Linking a node to its grandparent changes no representative. -/
-theorem rep_halve (h : i < uf.parent.size) (hp : uf.parent[i] < uf.parent.size)
+theorem rep_halve (h : i < uf.size) (hp : uf.parent[i] < uf.size)
     (hne : uf.parent[i] ≠ i)
     (h' : uf'.parent = uf.parent.set! i uf.parent[uf.parent[i]]) : uf'.rep x = uf.rep x := by
   have := uf.wf.grandparent_ne h hne
@@ -103,27 +103,27 @@ theorem rep_halve (h : i < uf.parent.size) (hp : uf.parent[i] < uf.parent.size)
     grind
 
 /-- `find` changes no representative. -/
-theorem rep_find (h : i < uf.parent.size) : (uf.find i h).1.rep x = uf.rep x := by
+theorem rep_find (h : i < uf.size) : (uf.find i h).1.rep x = uf.rep x := by
   fun_induction find uf i h with
   | case1 => rfl
   | case2 uf i h p hp hpar gp uf' ih => exact ih.trans (rep_halve h hpar hp rfl)
 
 /-- `find` returns the representative. -/
-theorem find_snd (h : i < uf.parent.size) : (uf.find i h).2 = uf.rep i := by
+theorem find_snd (h : i < uf.size) : (uf.find i h).2 = uf.rep i := by
   fun_induction find uf i h with
   | case1 uf i h p hp => exact hp.trans (rep_of_isRoot ⟨h, hp⟩).symm
   | case2 uf i h p hp hpar gp uf' ih =>
     rw [ih, rep_halve h hpar hp rfl, rep_parent hpar, rep_parent h]
 
 /-- `find` changes no class. -/
-theorem equiv_find (h : i < uf.parent.size) : (uf.find i h).1.Equiv x y ↔ uf.Equiv x y := by
+theorem equiv_find (h : i < uf.size) : (uf.find i h).1.Equiv x y ↔ uf.Equiv x y := by
   simp [Equiv, rep_find]
 
 /-! ## `same` -/
 
-variable (hi : i < uf.parent.size) (hj : j < uf.parent.size)
+variable (hi : i < uf.size) (hj : j < uf.size)
 
-@[grind =] theorem same_size : (uf.same i j hi hj).1.parent.size = uf.parent.size := by
+@[grind =] theorem same_size : (uf.same i j hi hj).1.size = uf.size := by
   simp [same, find_size]
 
 /-- `same` changes no representative. -/
@@ -170,8 +170,8 @@ theorem link_parent (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂
 
 theorem link_size (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
     (hne : root₁ ≠ root₂) :
-    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent.size = uf.parent.size := by
-  rcases link_parent hroot₁ hroot₂ hne with h | h <;> simp [h]
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).size = uf.size := by
+  rcases link_parent hroot₁ hroot₂ hne with h | h <;> simp [size, h]
 
 /-- `link root₁ root₂` merges the classes of `root₁` and `root₂`, and nothing else. -/
 theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
@@ -184,7 +184,7 @@ theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
   · simp only [rep_set_root hroot₁ hroot₂ hne h]; grind
   · simp only [rep_set_root hroot₂ hroot₁ hne.symm h]; grind
 
-@[grind =] theorem union_size : (uf.union i j hi hj).1.parent.size = uf.parent.size := by
+@[grind =] theorem union_size : (uf.union i j hi hj).1.size = uf.size := by
   simp only [union]
   split <;> simp [link_size, find_size]
 

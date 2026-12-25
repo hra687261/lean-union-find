@@ -38,7 +38,7 @@ example : merged.Equiv 0 1 :=
 | `uf.numClasses` | the number of classes |
 | `uf.classes` | the classes, as lists |
 
-Nodes must be proved to be in range (`i < uf.parent.size`). Lean finds the proofs itself in simple
+Nodes must be proved to be in range (`i < uf.size`). Lean finds the proofs itself in simple
 cases, like the one above. Otherwise, pass them as extra arguments:
 
 ```lean

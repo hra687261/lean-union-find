@@ -12,6 +12,9 @@ structure UF where
 
 namespace UF
 
+/-- Number of nodes. The nodes are `0`, ..., `uf.size - 1`. -/
+abbrev size (uf : UF) : Nat := uf.parent.size
+
 /-- Tries to prove that a node is in range.
     It is used as the proof by default for `find`, `union` and `same`. -/
 macro "uf_range" : tactic => `(tactic| first | assumption | grind | decide)
@@ -26,7 +29,7 @@ def init (n : Nat) : UF where
 
 /-- Representative of `i` (the root of the tree representing its class), without
     modifying the structure. -/
-def root (uf : UF) (i : Nat) (h : i < uf.parent.size) : Nat :=
+def root (uf : UF) (i : Nat) (h : i < uf.size) : Nat :=
   let p := uf.parent[i]
   if hp : p = i then i else uf.root p (uf.wf.parent_valid i h)
 termination_by uf.maxRank - uf.rank[i]!
@@ -34,41 +37,41 @@ decreasing_by exact uf.wf.parent_decreasing h hp
 
 /-- Representative of `i`, with path halving: each visited node is linked to its
     grandparent. -/
-def find (uf : UF) (i : Nat) (h : i < uf.parent.size := by uf_range) : UF × Nat :=
+def find (uf : UF) (i : Nat) (h : i < uf.size := by uf_range) : UF × Nat :=
   let p := uf.parent[i]
   if hp : p = i then (uf, p) else
-  have hpar : p < uf.parent.size := uf.wf.parent_valid i h
+  have hpar : p < uf.size := uf.wf.parent_valid i h
   let gp := uf.parent[p]
   let uf' := { uf with
     parent := uf.parent.set! i gp,
     wf := uf.wf.halve h,
     numClasses_eq := by
       rw [numRoots_set_nonroot h hp (uf.wf.grandparent_ne h hp), uf.numClasses_eq] }
-  find uf' gp (by simpa [uf'] using uf.wf.parent_valid p hpar)
+  find uf' gp (by simpa [uf', size] using uf.wf.parent_valid p hpar)
 termination_by uf.maxRank - uf.rank[i]!
 decreasing_by exact uf.wf.grandparent_decreasing h hp
 
 /-- `find` keeps the number of nodes. -/
-@[grind =] theorem find_size (uf : UF) (i : Nat) (h : i < uf.parent.size) :
-    (uf.find i h).1.parent.size = uf.parent.size := by
+@[grind =] theorem find_size (uf : UF) (i : Nat) (h : i < uf.size) :
+    (uf.find i h).1.size = uf.size := by
   fun_induction find uf i h with
   | case1 => rfl
-  | case2 uf i h p hp hpar gp uf' ih => simpa [uf'] using ih
+  | case2 uf i h p hp hpar gp uf' ih => simpa [uf', size] using ih
 
 /-- `r` is a node and its own parent. -/
 structure IsRoot (uf : UF) (r : Nat) : Prop where
-  lt : r < uf.parent.size
+  lt : r < uf.size
   parent_eq : uf.parent[r] = r
 
 /-- The node returned by `find` is a root of the updated structure. -/
-theorem find_isRoot (uf : UF) (i : Nat) (h : i < uf.parent.size) :
+theorem find_isRoot (uf : UF) (i : Nat) (h : i < uf.size) :
     (uf.find i h).1.IsRoot (uf.find i h).2 := by
   fun_induction find uf i h with
   | case1 uf i h p hp => exact ⟨by grind, by grind⟩
   | case2 uf i h p hp hpar gp uf' ih => exact ih
 
 /-- `find` keeps existing roots as roots. -/
-theorem find_keeps_isRoot (uf : UF) (i : Nat) (h : i < uf.parent.size) {r : Nat}
+theorem find_keeps_isRoot (uf : UF) (i : Nat) (h : i < uf.size) {r : Nat}
     (hr : uf.IsRoot r) : (uf.find i h).1.IsRoot r := by
   fun_induction find uf i h with
   | case1 => exact hr
@@ -110,8 +113,8 @@ def link (uf : UF) (root₁ root₂ : Nat)
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
 -/
-def union (uf : UF) (i j : Nat) (hi : i < uf.parent.size := by uf_range)
-    (hj : j < uf.parent.size := by uf_range) : UF × Bool :=
+def union (uf : UF) (i j : Nat) (hi : i < uf.size := by uf_range)
+    (hj : j < uf.size := by uf_range) : UF × Bool :=
   match h₁ : uf.find i hi with
   | (uf₁, root₁) =>
   match h₂ : uf₁.find j (by have := uf.find_size i hi; grind) with
@@ -129,8 +132,8 @@ def union (uf : UF) (i j : Nat) (hi : i < uf.parent.size := by uf_range)
     (uf₂.link root₁ root₂ hroot₁ hroot₂ hne, true)
 
 /-- Whether `i` and `j` are in the same class. -/
-def same (uf : UF) (i j : Nat) (hi : i < uf.parent.size := by uf_range)
-    (hj : j < uf.parent.size := by uf_range) : UF × Bool :=
+def same (uf : UF) (i j : Nat) (hi : i < uf.size := by uf_range)
+    (hj : j < uf.size := by uf_range) : UF × Bool :=
   match h₁ : uf.find i hi with
   | (uf₁, root₁) =>
   match uf₁.find j (by have := uf.find_size i hi; grind) with
@@ -138,7 +141,7 @@ def same (uf : UF) (i j : Nat) (hi : i < uf.parent.size := by uf_range)
 
 /-- The classes, as lists of elements, grouped by root. -/
 def classes (uf: UF): List (List Nat) := Id.run do
-  let n := uf.parent.size
+  let n := uf.size
   let mut byRoot : Array (List Nat) := Array.replicate n []
   for h : i in (List.range n).reverse do
     byRoot := byRoot.modify (uf.root i (by simpa using h)) (i :: ·)
