@@ -27,6 +27,21 @@ def init (n : Nat) : UF where
   wf := WF.init n
   numClasses_eq := (numRoots_range n).symm
 
+/-- The structure with no nodes. Use `push` to add some. -/
+def empty : UF := init 0
+
+/-- Adds a node, alone in its class. Returns the new node, which is `uf.size`.
+    Inlined, so that the pair isn't allocated when the caller takes it apart right away. -/
+@[inline] def push (uf : UF) : UF × Nat :=
+  let node := uf.size
+  let uf' := { uf with
+    parent := uf.parent.push node,
+    rank := uf.rank.push 0,
+    numClasses := uf.numClasses + 1,
+    wf := uf.wf.push,
+    numClasses_eq := by rw [numRoots_push, uf.numClasses_eq] }
+  (uf', node)
+
 /-- Representative of `i` (the root of the tree representing its class), without
     modifying the structure. -/
 def root (uf : UF) (i : Nat) (h : i < uf.size) : Nat :=

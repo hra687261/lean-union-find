@@ -32,6 +32,8 @@ example : merged.Equiv 0 1 :=
 | Operation | Returns |
 |---|---|
 | `UF.init n` | `n` nodes, `0` to `n - 1`, each one alone in its class |
+| `UF.empty` | no nodes |
+| `uf.push` | the updated structure, and the new node, alone in its class |
 | `uf.find i` | the updated structure and the representative of `i` |
 | `uf.union i j` | the updated structure, and `true` if `i` and `j` were in different classes |
 | `uf.same i j` | the updated structure, and `true` if `i` and `j` are in the same class |
@@ -51,6 +53,7 @@ later, the result is correct, but Lean has to copy whole arrays instead of updat
 ## What is proved
 
 - Every operation terminates and keeps the structure valid.
+- `push` adds a node alone in its class, and changes no other class.
 - `find` returns the representative of `i`.
 - `same` returns `true` exactly when `i` and `j` are in the same class.
 - `union` merges the classes of `i` and `j`, and nothing else.

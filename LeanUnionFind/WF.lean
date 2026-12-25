@@ -18,6 +18,12 @@ variable {parent rank : Array Nat} {maxRank : Nat}
 theorem WF.init (n : Nat) : WF (Array.range n) (Array.replicate n 0) 0 := by
   constructor <;> simp
 
+/-- Adding a node, alone in its class, preserves `WF`. -/
+theorem WF.push (wf : WF parent rank maxRank) :
+    WF (parent.push parent.size) (rank.push 0) maxRank := by
+  have ⟨size_eq, valid, lt, le⟩ := wf
+  constructor <;> grind
+
 /-- Linking `i` to its grandparent preserves `WF`: ranks still increase, because
     `rank[i] < rank[p] ≤ rank[gp]`, where `p` is the parent of `i` and `gp` its grandparent. -/
 theorem WF.halve (wf : WF parent rank maxRank) {i : Nat} (h : i < parent.size) :
@@ -74,6 +80,14 @@ def numRoots (parent : Array Nat) : Nat :=
 theorem numRoots_range (n : Nat) : numRoots (Array.range n) = n := by
   simp only [numRoots, Array.size_range]
   rw [List.countP_eq_length.2] <;> simp +contextual
+
+/-- Adding a node that is its own parent adds one root. -/
+theorem numRoots_push : numRoots (parent.push parent.size) = numRoots parent + 1 := by
+  simp only [numRoots, Array.size_push, List.range_succ, List.countP_append]
+  congr 1
+  · apply List.countP_congr
+    grind
+  · simp
 
 /-- Changing the parent of a non-root, without making it a root, keeps the number of roots. -/
 theorem numRoots_set_nonroot {i p : Nat} (h : i < parent.size) (hi : parent[i] ≠ i)

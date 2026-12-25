@@ -8,6 +8,7 @@ Two nodes are equivalent, `uf.Equiv x y`, when they have the same representative
 ## What is proved
 
 * `equiv_init`: `init n` starts with each node alone in its class.
+* `equiv_push`, `equiv_push_new`: `push` adds a node alone in its class, and changes no other class.
 * `find_snd`, `rep_find`: `find` returns the representative of `i`, and changes no representative.
 * `same_snd`, `rep_same`: `same` decides `Equiv`, and changes no representative.
 * `equiv_union`: `union i j` merges the classes of `i` and `j`, and nothing else.
@@ -83,6 +84,41 @@ theorem equiv_init {n : Nat} : (init n).Equiv x y ↔ x = y := by
   have alone (z : Nat) : (init n).rep z = z :=
     rep_unique id (fun _ _ => rfl) (fun _ _ => rfl) (by simp [init])
   simp [Equiv, alone]
+
+/-! ## `push` -/
+
+@[grind =] theorem push_size : uf.push.1.size = uf.size + 1 := by
+  simp [push, size]
+
+/-- `push` returns the new node. -/
+@[grind =] theorem push_snd : uf.push.2 = uf.size := rfl
+
+/-- `push` changes no representative. The new node represents itself, as it did before being
+    a node (see `rep`). -/
+theorem rep_push : uf.push.1.rep x = uf.rep x := by
+  apply rep_unique
+  · intro x hx
+    exact rep_outside (by grind)
+  · intro x ⟨hx, eq⟩
+    by_cases h : x < uf.size
+    · exact rep_of_isRoot ⟨h, by grind [push]⟩
+    · exact rep_outside (by omega)
+  · intro x hx
+    have := @rep_parent uf x
+    grind [push]
+
+/-- `push` changes no class. -/
+theorem equiv_push : uf.push.1.Equiv x y ↔ uf.Equiv x y := by
+  simp [Equiv, rep_push]
+
+/-- The new node is alone in its class. -/
+theorem equiv_push_new : uf.push.1.Equiv uf.push.2 x ↔ x = uf.push.2 := by
+  rw [push_snd, equiv_push, Equiv, rep_outside (Nat.le_refl _)]
+  by_cases h : x < uf.size
+  · have := (rep_isRoot h).lt
+    omega
+  · rw [rep_outside (by omega)]
+    omega
 
 /-! ## `find` -/
 
