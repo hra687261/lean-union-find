@@ -10,7 +10,7 @@ structure UF where
   wf : WF parent rank maxRank
   numClasses_eq : numClasses = numRoots parent
 
-def UF.mk' (n : Nat) : UF where
+def UF.init (n : Nat) : UF where
   parent := Array.range n
   rank := Array.replicate n 0
   numClasses := n

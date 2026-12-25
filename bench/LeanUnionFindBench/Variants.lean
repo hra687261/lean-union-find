@@ -26,7 +26,7 @@ class Ops (σ : Type) where
   if h : i < uf.parent.size ∧ j < uf.parent.size then f h.1 h.2 else (uf, false)
 
 def ufOps : Ops UF where
-  create := UF.mk'
+  create := UF.init
   unionB uf i j := checked uf i j (uf.union i j)
   same uf i j := checked uf i j (uf.same i j)
   numClasses := UF.numClasses
