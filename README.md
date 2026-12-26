@@ -63,6 +63,7 @@ later, the result is correct, but Lean has to copy whole arrays instead of updat
 - `find` returns the representative of `i`.
 - `same` returns `true` exactly when `i` and `j` are in the same class.
 - `union` merges the classes of `i` and `j`, and nothing else.
+- `classes` lists exactly the classes, and `numClasses` is their number.
 
 The statements are at the top of [Lemmas.lean](LeanUnionFind/Lemmas.lean).
 Time complexity isn't proved.

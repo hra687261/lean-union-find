@@ -15,7 +15,9 @@ Two nodes are equivalent, `uf.Equiv x y`, when they have the same representative
 * `union_snd`: `union` returns `true` iff `i` and `j` weren't equivalent.
 * `find!_eq`, `union!_eq`, `same!_eq`: in range, `find!`, `union!` and `same!` are `find`, `union`
   and `same`.
-* `UF.numClasses_eq` (a field of `UF`): `numClasses` is the number of roots.
+* `mem_classes`: `classes` contains the class of each node, and nothing else.
+* `UF.numClasses_eq` (a field of `UF`): `numClasses` is the number of roots. `classes_length`: it's also
+  the length of `classes`.
 -/
 
 namespace LeanUnionFind.UF
@@ -63,6 +65,8 @@ theorem rep_isRoot (h : x < uf.size) : uf.IsRoot (uf.rep x) := by
   | case1 x h p hp => exact ⟨h, hp⟩
   | case2 x h p hp ih => exact ih
 
+theorem rep_lt (h : x < uf.size) : uf.rep x < uf.size := (rep_isRoot h).lt
+
 theorem rep_rep : uf.rep (uf.rep x) = uf.rep x := by
   by_cases h : x < uf.size
   · exact rep_of_isRoot (rep_isRoot h)
@@ -81,6 +85,11 @@ theorem rep_unique (f : Nat → Nat)
     | case2 x h p hp ih => exact ih.trans (parents x h)
   · rw [rep_outside (by omega), outside x (by omega)]
 
+@[grind =] theorem init_size {n : Nat} : (init n).size = n := by
+  simp [init, size]
+
+@[grind =] theorem empty_size : empty.size = 0 := init_size
+
 /-- In a new structure, each node is alone in its class. -/
 theorem equiv_init {n : Nat} : (init n).Equiv x y ↔ x = y := by
   have alone (z : Nat) : (init n).rep z = z :=
@@ -94,6 +103,8 @@ theorem equiv_init {n : Nat} : (init n).Equiv x y ↔ x = y := by
 
 /-- `push` returns the new node. -/
 @[grind =] theorem push_snd : uf.push.2 = uf.size := rfl
+
+theorem push_numClasses : uf.push.1.numClasses = uf.numClasses + 1 := rfl
 
 /-- `push` changes no representative. The new node represents itself, as it did before being
     a node (see `rep`). -/
@@ -153,6 +164,17 @@ theorem find_snd (h : i < uf.size) : (uf.find i h).2 = uf.rep i := by
   | case2 uf i h p hp hpar gp uf' ih =>
     rw [ih, rep_halve h hpar hp rfl, rep_parent hpar, rep_parent h]
 
+/-- `find` returns a node. -/
+theorem find_snd_lt (h : i < uf.size) : (uf.find i h).2 < uf.size :=
+  find_snd h ▸ rep_lt h
+
+grind_pattern find_snd_lt => (uf.find i h).2
+
+theorem find_numClasses (h : i < uf.size) : (uf.find i h).1.numClasses = uf.numClasses := by
+  fun_induction find uf i h with
+  | case1 => rfl
+  | case2 uf i h p hp hpar gp uf' ih => exact ih
+
 /-- `find` changes no class. -/
 theorem equiv_find (h : i < uf.size) : (uf.find i h).1.Equiv x y ↔ uf.Equiv x y := by
   simp [Equiv, rep_find]
@@ -163,6 +185,9 @@ variable (hi : i < uf.size) (hj : j < uf.size)
 
 @[grind =] theorem same_size : (uf.same i j hi hj).1.size = uf.size := by
   simp [same, find_size]
+
+theorem same_numClasses : (uf.same i j hi hj).1.numClasses = uf.numClasses := by
+  simp [same, find_numClasses]
 
 /-- `same` changes no representative. -/
 theorem rep_same : (uf.same i j hi hj).1.rep x = uf.rep x := by
@@ -211,6 +236,11 @@ theorem link_size (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
     (uf.link root₁ root₂ hroot₁ hroot₂ hne).size = uf.size := by
   rcases link_parent hroot₁ hroot₂ hne with h | h <;> simp [size, h]
 
+theorem link_numClasses (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
+    (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).numClasses = uf.numClasses - 1 := by
+  fun_cases link uf root₁ root₂ hroot₁ hroot₂ hne <;> rfl
+
 /-- `link root₁ root₂` merges the classes of `root₁` and `root₂`, and nothing else. -/
 theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
     (hne : root₁ ≠ root₂) :
@@ -225,6 +255,12 @@ theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
 @[grind =] theorem union_size : (uf.union i j hi hj).1.size = uf.size := by
   simp only [union]
   split <;> simp [link_size, find_size]
+
+/-- The number of classes decreases by one when `union` merges two classes. -/
+theorem union_numClasses : (uf.union i j hi hj).1.numClasses =
+    if (uf.union i j hi hj).2 then uf.numClasses - 1 else uf.numClasses := by
+  simp only [union]
+  split <;> simp [link_numClasses, find_numClasses]
 
 /-- `union` returns `true` iff `i` and `j` weren't equivalent. -/
 theorem union_snd : (uf.union i j hi hj).2 = true ↔ ¬ uf.Equiv i j := by
@@ -251,5 +287,89 @@ theorem union!_eq (hi : i < uf.size) (hj : j < uf.size) : uf.union! i j = uf.uni
 
 theorem same!_eq (hi : i < uf.size) (hj : j < uf.size) : uf.same! i j = uf.same i j hi hj := by
   simp [same!, hi, hj]
+
+@[grind =] theorem find!_size : (uf.find! i).1.size = uf.size := by
+  unfold find!; split
+  · exact find_size ..
+  · rfl
+
+@[grind =] theorem union!_size : (uf.union! i j).1.size = uf.size := by
+  unfold union!; split
+  · exact union_size ..
+  · rfl
+
+@[grind =] theorem same!_size : (uf.same! i j).1.size = uf.size := by
+  unfold same!; split
+  · exact same_size ..
+  · rfl
+
+/-! ## `classes` -/
+
+private theorem classes_loop_size (xs : List Nat) (arr : Array (List Nat)) :
+    (xs.foldl (fun b x => b.modify (uf.rep x) (x :: ·)) arr).size = arr.size := by
+  induction xs generalizing arr with
+  | nil => rfl
+  | cons x xs ih => simp [ih]
+
+/-- After the loop in `classes`, which adds each node `x` to the list of its representative,
+    the list of `r` has gained exactly the nodes represented by `r`. -/
+private theorem classes_loop_getElem (xs : List Nat) (arr : Array (List Nat)) (r : Nat)
+    (h : r < (xs.foldl (fun b x => b.modify (uf.rep x) (x :: ·)) arr).size) (h' : r < arr.size) :
+    (xs.foldl (fun b x => b.modify (uf.rep x) (x :: ·)) arr)[r] =
+      (xs.filter (uf.rep · = r)).reverse ++ arr[r] := by
+  induction xs generalizing arr with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    rw [ih _ (by simpa using h) (by simpa using h')]
+    by_cases hx : uf.rep x = r <;> simp [Array.getElem_modify, hx]
+
+/-- `classes` groups the nodes by representative, and drops the empty groups. -/
+theorem classes_eq : uf.classes = ((List.range uf.size).map fun r =>
+    (List.range uf.size).filter (uf.rep · = r)).filter (!·.isEmpty) := by
+  simp only [classes, Id.run, bind_pure_comp, map_pure, List.forIn'_pure_yield_eq_foldl,
+    ← rep_eq_root]
+  have := List.foldl_attach (l := (List.range uf.size).reverse) (b := Array.replicate uf.size [])
+    (f := fun (b : Array (List Nat)) x => b.modify (uf.rep x) (x :: ·))
+  rw [this]
+  show List.filter _ _ = _
+  congr 1
+  apply List.ext_getElem
+  · simp [classes_loop_size, -List.foldl_reverse]
+  · intro r h₁ h₂
+    simp only [Array.getElem_toList, List.getElem_map, List.getElem_range]
+    rw [classes_loop_getElem _ _ _ _ (by simpa using h₂)]
+    simp
+
+/-- The lists in `classes` are exactly the classes of the nodes, each in increasing order. -/
+theorem mem_classes {l : List Nat} : l ∈ uf.classes ↔
+    ∃ x, x < uf.size ∧ l = (List.range uf.size).filter (uf.rep · = uf.rep x) := by
+  simp only [classes_eq, List.mem_filter, List.mem_map, List.mem_range]
+  constructor
+  · rintro ⟨⟨r, hr, rfl⟩, hne⟩
+    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff_exists_mem, List.mem_filter,
+      List.mem_range, decide_eq_true_eq] at hne
+    obtain ⟨x, hx, rfl⟩ := hne
+    exact ⟨x, hx, rfl⟩
+  · rintro ⟨x, hx, rfl⟩
+    refine ⟨⟨_, rep_lt hx, rfl⟩, ?_⟩
+    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff_exists_mem, List.mem_filter,
+      List.mem_range, decide_eq_true_eq]
+    exact ⟨x, hx, rfl⟩
+
+/-- There is one list per class. -/
+theorem classes_length : uf.classes.length = uf.numClasses := by
+  rw [classes_eq, uf.numClasses_eq, numRoots, ← List.countP_eq_length_filter, List.countP_map]
+  apply List.countP_congr
+  intro r hr
+  have hr : r < uf.size := by simpa using hr
+  have key : uf.parent[r]! = r ↔ ∃ x, x < uf.size ∧ uf.rep x = r := by
+    constructor
+    · intro h
+      exact ⟨r, hr, rep_of_isRoot ⟨hr, by grind⟩⟩
+    · rintro ⟨x, hx, rfl⟩
+      have := (rep_isRoot hx).parent_eq
+      grind
+  simp [key]
 
 end LeanUnionFind.UF
