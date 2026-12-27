@@ -326,6 +326,16 @@ theorem linkGetSubst_snd : (uf.linkGetSubst root₁ root₂ hroot₁ hroot₂ hn
   simp only [linkGetSubst]
   split <;> simp
 
+variable {hroot₁ hroot₂ hne} in
+/-- Both facts at once, to use after a `match h : uf.linkGetSubst ..`. -/
+theorem linkGetSubst_eq {old new : Nat}
+    (h : uf.linkGetSubst root₁ root₂ hroot₁ hroot₂ hne = (uf', old, new)) :
+    uf.IsSubst uf' old new ∧ ((old, new) = (root₁, root₂) ∨ (old, new) = (root₂, root₁)) := by
+  have subst := linkGetSubst_isSubst hroot₁ hroot₂ hne
+  have snd := linkGetSubst_snd hroot₁ hroot₂ hne
+  rw [h] at subst snd
+  exact ⟨subst, snd⟩
+
 end
 
 /-! ## `find!`, `union!`, `same!`
