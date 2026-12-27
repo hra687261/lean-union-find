@@ -13,6 +13,8 @@ Two nodes are equivalent, `uf.Equiv x y`, when they have the same representative
 * `same_snd`, `rep_same`: `same` decides `Equiv`, and changes no representative.
 * `equiv_union`: `union i j` merges the classes of `i` and `j`, and nothing else.
 * `union_snd`: `union` returns `true` iff `i` and `j` weren't equivalent.
+* `linkGetSubst_isSubst`, `linkGetSubst_snd`: `linkGetSubst` substitutes one of the two roots by the
+  other, and changes no other representative.
 * `find!_eq`, `union!_eq`, `same!_eq`: in range, `find!`, `union!` and `same!` are `find`, `union`
   and `same`.
 * `mem_classes`: `classes` contains the class of each node, and nothing else.
@@ -67,6 +69,12 @@ theorem rep_isRoot (h : x < uf.size) : uf.IsRoot (uf.rep x) := by
 
 theorem rep_lt (h : x < uf.size) : uf.rep x < uf.size := (rep_isRoot h).lt
 
+/-- A structure with nodes has classes. -/
+theorem numClasses_pos (h : 0 < uf.size) : 0 < uf.numClasses := by
+  have ⟨lt, eq⟩ := rep_isRoot h
+  rw [uf.numClasses_eq, numRoots, List.countP_pos_iff]
+  exact ⟨uf.rep 0, by simpa using lt, by grind⟩
+
 theorem rep_rep : uf.rep (uf.rep x) = uf.rep x := by
   by_cases h : x < uf.size
   · exact rep_of_isRoot (rep_isRoot h)
@@ -89,6 +97,14 @@ theorem rep_unique (f : Nat → Nat)
   simp [init, size]
 
 @[grind =] theorem empty_size : empty.size = 0 := init_size
+
+/-- A number that isn't a node is only equivalent to itself. -/
+theorem equiv_outside (h : uf.size ≤ x) : uf.Equiv x y ↔ x = y := by
+  simp only [Equiv, rep_outside h]
+  by_cases hy : y < uf.size
+  · have := rep_lt hy
+    grind
+  · rw [rep_outside (by omega)]
 
 /-- In a new structure, each node is alone in its class. -/
 theorem equiv_init {n : Nat} : (init n).Equiv x y ↔ x = y := by
@@ -224,22 +240,17 @@ theorem rep_set_root (ha : uf.IsRoot a) (hb : uf.IsRoot b) (hne : a ≠ b)
     have := @rep_parent uf x
     grind
 
-/-- `link` changes one entry of `parent`: one root goes under the other. -/
-theorem link_parent (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
-    (hne : root₁ ≠ root₂) :
-    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent = uf.parent.set! root₁ root₂ ∨
-    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent = uf.parent.set! root₂ root₁ := by
-  fun_cases link uf root₁ root₂ hroot₁ hroot₂ hne <;> simp
-
-theorem link_size (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
-    (hne : root₁ ≠ root₂) :
-    (uf.link root₁ root₂ hroot₁ hroot₂ hne).size = uf.size := by
-  rcases link_parent hroot₁ hroot₂ hne with h | h <;> simp [size, h]
-
 theorem link_numClasses (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
     (hne : root₁ ≠ root₂) :
     (uf.link root₁ root₂ hroot₁ hroot₂ hne).numClasses = uf.numClasses - 1 := by
   fun_cases link uf root₁ root₂ hroot₁ hroot₂ hne <;> rfl
+
+theorem link_numClasses_lt (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
+    (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).numClasses < uf.numClasses := by
+  have := numClasses_pos (Nat.zero_lt_of_lt hroot₁.lt)
+  rw [link_numClasses]
+  omega
 
 /-- `link root₁ root₂` merges the classes of `root₁` and `root₂`, and nothing else. -/
 theorem equiv_link (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂)
@@ -274,6 +285,48 @@ theorem equiv_union : (uf.union i j hi hj).1.Equiv x y ↔
   split <;> rename_i h <;> simp only [find_snd, rep_find] at h
   · simp only [Equiv, rep_find]; grind
   · rw [equiv_link]; simp only [Equiv, find_snd, rep_find, rep_rep]
+
+/-! ## `linkGetSubst` -/
+
+/-- `uf'` is `uf` where the representative `old` is substituted by `new`. -/
+structure IsSubst (uf uf' : UF) (old new : Nat) : Prop where
+  size_eq : uf'.size = uf.size
+  numClasses_lt : uf'.numClasses < uf.numClasses
+  old_lt : old < uf.size
+  new_lt : new < uf.size
+  ne : old ≠ new
+  rep_old : uf.rep old = old
+  rep_new : uf.rep new = new
+  rep_eq : ∀ x, uf'.rep x = if uf.rep x = old then new else uf.rep x
+
+section
+variable (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂) (hne : root₁ ≠ root₂)
+
+/-- `linkGetSubst` substitutes the first root it returns by the second one, and changes no other
+    representative. -/
+theorem linkGetSubst_isSubst :
+    have r := uf.linkGetSubst root₁ root₂ hroot₁ hroot₂ hne
+    uf.IsSubst r.1 r.2.1 r.2.2 := by
+  have size := link_size hroot₁ hroot₂ hne
+  have lt := link_numClasses_lt hroot₁ hroot₂ hne
+  have ⟨lt₁, eq₁⟩ := hroot₁
+  have rep₁ := rep_of_isRoot hroot₁
+  have rep₂ := rep_of_isRoot hroot₂
+  simp only [linkGetSubst]
+  rcases link_parent hroot₁ hroot₂ hne with h | h
+  · rw [ite_eq_right (by grind)]
+    exact ⟨size, lt, lt₁, hroot₂.lt, hne, rep₁, rep₂, fun _ => rep_set_root hroot₁ hroot₂ hne h⟩
+  · rw [ite_eq_left (by grind)]
+    exact ⟨size, lt, hroot₂.lt, lt₁, hne.symm, rep₂, rep₁,
+      fun _ => rep_set_root hroot₂ hroot₁ hne.symm h⟩
+
+/-- `linkGetSubst` returns the two roots it was given, in one order or the other. -/
+theorem linkGetSubst_snd : (uf.linkGetSubst root₁ root₂ hroot₁ hroot₂ hne).2 = (root₁, root₂) ∨
+    (uf.linkGetSubst root₁ root₂ hroot₁ hroot₂ hne).2 = (root₂, root₁) := by
+  simp only [linkGetSubst]
+  split <;> simp
+
+end
 
 /-! ## `find!`, `union!`, `same!`
 

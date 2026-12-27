@@ -136,6 +136,28 @@ def link (uf : UF) (root₁ root₂ : Nat)
       numClasses_eq := by
         rw [numRoots_set_root hroot₂.lt hroot₂.parent_eq hne, uf.numClasses_eq] }
 
+/-- `link` changes one entry of `parent`: one root goes under the other. -/
+theorem link_parent {uf : UF} {root₁ root₂ : Nat}
+    (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂) (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent = uf.parent.set! root₁ root₂ ∨
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).parent = uf.parent.set! root₂ root₁ := by
+  fun_cases link uf root₁ root₂ hroot₁ hroot₂ hne <;> simp
+
+theorem link_size {uf : UF} {root₁ root₂ : Nat}
+    (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂) (hne : root₁ ≠ root₂) :
+    (uf.link root₁ root₂ hroot₁ hroot₂ hne).size = uf.size := by
+  rcases link_parent hroot₁ hroot₂ hne with h | h <;> simp [size, h]
+
+/-- Like `link`, but also returns the root that was replaced, then the one that replaced it.
+    Useful to keep data for each class, stored at its representative.
+    Inlined, so that the result isn't allocated when the caller takes it apart right away.
+-/
+@[inline] def linkGetSubst (uf : UF) (root₁ root₂ : Nat)
+    (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂) (hne : root₁ ≠ root₂) : UF × Nat × Nat :=
+  let uf' := uf.link root₁ root₂ hroot₁ hroot₂ hne
+  have lt₁ : root₁ < uf'.size := link_size hroot₁ hroot₂ hne ▸ hroot₁.lt
+  if uf'.parent[root₁] = root₁ then (uf', root₂, root₁) else (uf', root₁, root₂)
+
 /-- Merges the classes of `i` and `j` (by rank).
     Returns `true` iff they were different (i.e. the merger actually occurred).
 -/
