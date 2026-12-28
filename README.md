@@ -2,7 +2,10 @@
 
 A union-find (disjoint sets) data structure in Lean 4, proved correct.
 
-It uses path halving and union by rank on two flat arrays.
+A union-find represents an equivalence relation: it splits elements into classes (disjoint sets),
+and can quickly merge two classes or tell whether two elements are in the same one.
+
+This library uses path halving and union by rank on two flat arrays.
 
 ## Usage
 
