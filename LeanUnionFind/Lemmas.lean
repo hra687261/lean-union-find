@@ -302,6 +302,12 @@ structure IsSubst (uf uf' : UF) (old new : Nat) : Prop where
 section
 variable (hroot₁ : uf.IsRoot root₁) (hroot₂ : uf.IsRoot root₂) (hne : root₁ ≠ root₂)
 
+/-- `linkGetSubst` gives the same structure as `link`. -/
+theorem linkGetSubst_fst : (uf.linkGetSubst root₁ root₂ hroot₁ hroot₂ hne).1 =
+    uf.link root₁ root₂ hroot₁ hroot₂ hne := by
+  simp only [linkGetSubst]
+  split <;> rfl
+
 /-- `linkGetSubst` substitutes the first root it returns by the second one, and changes no other
     representative. -/
 theorem linkGetSubst_isSubst :
@@ -335,6 +341,34 @@ theorem linkGetSubst_eq {old new : Nat}
   have snd := linkGetSubst_snd hroot₁ hroot₂ hne
   rw [h] at subst snd
   exact ⟨subst, snd⟩
+
+end
+
+/-! ### Linking a node just added
+
+The new node has rank 0, and `link` keeps its first root when the ranks are equal. So when the
+new node is given second, it's the one replaced. -/
+
+section
+variable {r : Nat} (hr : uf.push.1.IsRoot r) (hnew : uf.push.1.IsRoot uf.size) (hne : r ≠ uf.size)
+
+theorem linkGetSubst_push : (uf.push.1.linkGetSubst r uf.size hr hnew hne).2 = (uf.size, r) := by
+  have lt : r < uf.size := by have := hr.lt; grind
+  have h : ¬ (uf.push.1.rank[r]'(uf.push.1.wf.size_eq ▸ hr.lt) <
+      uf.push.1.rank[uf.size]'(uf.push.1.wf.size_eq ▸ hnew.lt)) := by
+    have := uf.wf.size_eq
+    simp [push, size, this]
+  have hp := hr.parent_eq
+  simp only [linkGetSubst]
+  rw [ite_eq_left]
+  simp only [link, dite_eq_right h]
+  split <;> grind
+
+/-- Linking a node just added to a root `r` keeps `r` as the representative. -/
+theorem link_push_isSubst :
+    uf.push.1.IsSubst (uf.push.1.link r uf.size hr hnew hne) uf.size r := by
+  have subst := linkGetSubst_isSubst hr hnew hne
+  simpa only [linkGetSubst_fst, linkGetSubst_push] using subst
 
 end
 
